@@ -72,7 +72,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px soli
 .board .meta{display:flex;justify-content:space-between;gap:8px;font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--sand)}
 .sides{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:relative}
 .side{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 8px 14px;cursor:pointer;color:inherit;font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;touch-action:manipulation}
-.side:disabled{cursor:default}
+.side:disabled,.side.ro{cursor:default}
 .side:active{border-color:var(--gold)}
 .side .names{font-weight:600;font-size:.95rem;text-align:center;overflow-wrap:anywhere;min-height:2.6em;display:flex;align-items:center}
 .side .pts{font-family:var(--brand);font-size:4.8rem;line-height:1.05;font-variant-numeric:tabular-nums;
@@ -706,7 +706,9 @@ async function enterCode(code){
   try{await ensureUser()}catch(e){return {ok:false,msg:"Sem internet. Conecte e tente de novo."}}
   try{await FS.doc(GP+"admins/"+uid).set({pin:code,at:Date.now()});await refreshRole();return {ok:true,admin:true}}catch(e){}
   try{await FS.doc(GP+"editors/"+uid).set({pin:code,at:Date.now()});await refreshRole();return {ok:true,admin:false}}catch(e){
-    return {ok:false,msg:e&&e.code==="unavailable"?"Sem internet. Conecte e tente de novo.":"Código errado. Confira com quem organiza a pelada."}}
+    // este celular já estava registrado como mesário (o registro não pode ser regravado): só confere de novo
+    try{await refreshRole();if(canWrite)return {ok:true,admin:isAdmin}}catch(x){}
+    return {ok:false,msg:e&&e.code==="unavailable"?"Sem internet. Conecte e tente de novo.":"Código errado. Confira com quem organiza a pelada. Se o código foi trocado em Ajustes, vale só o novo."}}
 }
 async function leaveRole(){
   try{await FS.doc(GP+"editors/"+uid).delete()}catch(e){}
@@ -959,8 +961,22 @@ $("btnUndo").onclick=()=>{
   const u=S.undo.pop();if(!u)return;S.score=u.score;S.deuce=u.deuce;S.switchPending=false;save();renderGame()};
 $("btnFlip").onclick=()=>act(()=>{S.flipped=!S.flipped;save();renderGame()});
 $("switchBanner").onclick=()=>{if(!canWrite)return;act(()=>{S.switchPending=false;S.flipped=!S.flipped;save();renderGame()})};
-$("sideL").onclick=()=>{const sd=S.flipped?1:0;act(()=>point(sd))};
-$("sideR").onclick=()=>{const sd=S.flipped?0:1;act(()=>point(sd))};
+function whyNoPoint(){
+  if(!canWrite){
+    const c=$("resCard");
+    c.innerHTML='<div class="emo" aria-hidden="true">🔑</div><div class="big" id="resTitle" style="font-size:1.4rem">Para marcar pontos</div>'+
+      '<span class="sub">Quem abre o link só acompanha. Para marcar, toque em <b>Sou mesário</b> e digite o código de mesário que o organizador passou. Cada celular digita uma vez.</span>'+
+      '<button class="btn" id="whyCode" type="button">🔑 Sou mesário</button><button class="btn ghost" id="whyX" type="button">Só acompanhar</button>';
+    $("sheet").hidden=false;$("whyCode").onclick=openCode;$("whyX").onclick=()=>{$("sheet").hidden=true};return true}
+  if(S.ended){
+    const c=$("resCard");
+    c.innerHTML='<div class="emo" aria-hidden="true">🏁</div><div class="big" id="resTitle" style="font-size:1.4rem">Pelada encerrada</div>'+
+      '<span class="sub">Esta pelada já foi encerrada e não recebe mais pontos. Para jogar de novo, crie uma nova pelada em Ajustes.</span><button class="btn" id="whyX" type="button">OK</button>';
+    $("sheet").hidden=false;$("whyX").onclick=()=>{$("sheet").hidden=true};return true}
+  return false;
+}
+$("sideL").onclick=()=>{if(whyNoPoint())return;const sd=S.flipped?1:0;act(()=>point(sd))};
+$("sideR").onclick=()=>{if(whyNoPoint())return;const sd=S.flipped?0:1;act(()=>point(sd))};
 
 function sideHTML(i){
   const id=S.court[i];const p=S.pairs[id];if(!p)return"";const st=S.streak[id]||0;
@@ -972,7 +988,9 @@ function renderGame(){
   const [l,r]=S.flipped?[1,0]:[0,1];
   $("sideL").innerHTML=sideHTML(l);$("sideR").innerHTML=sideHTML(r);
   $("sideL").classList.toggle("lead",S.score[l]>S.score[r]);$("sideR").classList.toggle("lead",S.score[r]>S.score[l]);
-  $("sideL").disabled=$("sideR").disabled=!canWrite||S.ended;
+  // sem ser mesário (ou pelada encerrada) o toque explica o motivo em vez de não fazer nada
+  $("sideL").disabled=$("sideR").disabled=false;const ro=!canWrite||!!S.ended;
+  ["sideL","sideR"].forEach(k=>{$(k).classList.toggle("ro",ro);$(k).setAttribute("aria-disabled",ro?"true":"false")});
   $("btnUndo").parentElement.hidden=!canWrite;
   $("editRow").hidden=!canWrite||S.ended;
   $("inviteWrap").hidden=!canWrite||!curId||S.ended;
@@ -1576,7 +1594,7 @@ function renderRole(){
   const rb=$("roleBar");
   if(!remote||groupMissing){rb.hidden=true}
   else if(!canWrite){rb.hidden=false;rb.innerHTML='<span>👀 Você está acompanhando ao vivo.</span><button class="btn small" id="btnIAm">🔑 Sou mesário</button>';$("btnIAm").onclick=openCode}
-  else rb.hidden=true;
+  else{rb.hidden=false;rb.innerHTML='<span>'+(isAdmin?"👑 Você é o administrador neste celular.":"🔑 Você é mesário neste celular: pode marcar os pontos.")+'</span>'}
   $("accessSec").hidden=!remote||!canWrite;
   $("accessInfo").textContent=isAdmin?"👑 Você é o administrador neste celular.":"🔑 Este celular é mesário: marca pontos, organiza as duplas e muda os ajustes.";
   $("adminBox").hidden=!isAdmin;
