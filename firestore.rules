@@ -1,7 +1,8 @@
 rules_version = '2';
 // Vôlei dos Guerreiros · regras do banco de dados
-// Todos leem as peladas. Grava quem foi aprovado pelo administrador (ou o próprio administrador).
-// Só o administrador aprova pedidos, apaga peladas e troca os códigos.
+// Todos leem as peladas. Qualquer pessoa pode abrir uma pelada e vira o organizador dela.
+// O organizador (ou o administrador) aprova quem pede para ser mesário daquela pelada.
+// Só o administrador apaga peladas e troca o código de administrador.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -9,10 +10,14 @@ service cloud.firestore {
     function secretPath(gid) { return /databases/$(database)/documents/groups/$(gid)/private/secret; }
     function isAdmin(gid) { return signedIn() && exists(/databases/$(database)/documents/groups/$(gid)/admins/$(request.auth.uid)); }
     function isEditor(gid) { return signedIn() && (isAdmin(gid) || exists(/databases/$(database)/documents/groups/$(gid)/editors/$(request.auth.uid))); }
-    function reqPath(gid, u) { return /databases/$(database)/documents/groups/$(gid)/requests/$(u); }
     function validRequest(d) {
       return d.keys().hasOnly(['name','at']) && d.name is string
         && d.name.size() >= 1 && d.name.size() <= 40 && d.at is number;
+    }
+    function validAcl(d) {
+      return d.keys().hasOnly(['owner','ownerName','eds','at'])
+        && d.owner is string && d.ownerName is string && d.ownerName.size() <= 40
+        && d.eds is map && d.eds.size() <= 60;
     }
     function validCodes(d) {
       return d.keys().hasOnly(['adminPin','editorPin'])
@@ -41,27 +46,45 @@ service cloud.firestore {
           && request.resource.data.pin == getAfter(secretPath(gid)).data.adminPin;
         allow delete: if signedIn() && request.auth.uid == u;
       }
+      // mesários de todas as peladas (aprovados antes): continuam valendo; não se criam mais
       match /editors/{u} {
         allow get: if signedIn() && (request.auth.uid == u || isAdmin(gid));
         allow list: if isAdmin(gid);
-        // só o administrador cria mesário, aprovando um pedido existente (não há mais código de mesário)
-        allow create: if isAdmin(gid) && exists(reqPath(gid, u))
-          && request.resource.data.keys().hasOnly(['name','at','by']);
-        allow delete: if signedIn() && (request.auth.uid == u || isAdmin(gid));
-      }
-      // pedidos para ser mesário: cada celular pede por si; só o administrador vê a lista
-      match /requests/{u} {
-        allow get: if signedIn() && (request.auth.uid == u || isAdmin(gid));
-        allow list: if isAdmin(gid);
-        allow create, update: if signedIn() && request.auth.uid == u && validRequest(request.resource.data);
+        allow create: if false;
         allow delete: if signedIn() && (request.auth.uid == u || isAdmin(gid));
       }
       match /peladas/{p} {
+        function aclPath() { return /databases/$(database)/documents/groups/$(gid)/peladas/$(p)/acl/main; }
+        function isOwner() { return signedIn() && exists(aclPath()) && get(aclPath()).data.owner == request.auth.uid; }
+        function isPelEditor() { return signedIn() && exists(aclPath())
+          && (get(aclPath()).data.owner == request.auth.uid || request.auth.uid in get(aclPath()).data.eds); }
+        function validPelada(d) { return d.json is string && d.json.size() < 900000; }
+
         allow read: if true;
-        allow create, update: if isEditor(gid)
-          && request.resource.data.json is string
-          && request.resource.data.json.size() < 900000;
+        // quem abre a pelada nova cria junto o registro de organizador (acl) com o próprio nome
+        allow create: if validPelada(request.resource.data) && (isEditor(gid)
+          || (signedIn() && existsAfter(aclPath()) && getAfter(aclPath()).data.owner == request.auth.uid));
+        allow update: if validPelada(request.resource.data) && (isEditor(gid) || isPelEditor());
         allow delete: if isAdmin(gid);
+
+        // quem organiza e quem é mesário desta pelada
+        match /acl/{a} {
+          allow read: if true;
+          allow create: if a == 'main' && validAcl(request.resource.data) && (isAdmin(gid)
+            || (signedIn() && request.resource.data.owner == request.auth.uid
+                && !exists(/databases/$(database)/documents/groups/$(gid)/peladas/$(p))));
+          allow update: if validAcl(request.resource.data)
+            && (isAdmin(gid) || (signedIn() && resource.data.owner == request.auth.uid
+                && request.resource.data.owner == resource.data.owner));
+          allow delete: if isAdmin(gid);
+        }
+        // pedidos para ser mesário desta pelada: cada celular pede por si
+        match /requests/{u} {
+          allow get: if signedIn() && (request.auth.uid == u || isAdmin(gid) || isOwner());
+          allow list: if isAdmin(gid) || isOwner();
+          allow create, update: if signedIn() && request.auth.uid == u && validRequest(request.resource.data);
+          allow delete: if signedIn() && (request.auth.uid == u || isAdmin(gid) || isOwner());
+        }
       }
       match /meta/{m} {
         allow read: if true;

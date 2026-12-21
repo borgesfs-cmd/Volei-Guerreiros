@@ -356,6 +356,8 @@ td{font-weight:500}
   <div id="vWait" hidden style="display:flex;flex-direction:column;gap:12px">
     <div class="crown"><span class="k">Ao vivo</span><span class="v" id="waitTitle">Aguardando a pelada</span><span class="sub" id="waitSub">Quando o organizador sortear as duplas, o placar aparece aqui sozinho.</span></div>
     <div id="waitList" style="display:flex;flex-direction:column;gap:8px"></div>
+    <button class="btn" id="btnCreateW" type="button" hidden>🏐 Abrir pelada nova</button>
+    <span class="sub" id="createWSub" hidden style="text-align:center">Quem abre vira o organizador da pelada.</span>
   </div>
 
   <!-- SETUP -->
@@ -397,10 +399,14 @@ td{font-weight:500}
     <section id="accessSec">
       <h2>Acesso</h2>
       <span class="sub" id="accessInfo"></span>
+      <div id="pelBox" hidden style="display:flex;flex-direction:column;gap:8px">
+        <b>Mesários desta pelada</b>
+        <ul class="edlist" id="pelEdList"></ul>
+        <span class="sub">Quem quer marcar pede pelo site; o organizador desta pelada (ou o administrador) aprova.</span>
+      </div>
       <div id="adminBox" hidden style="display:flex;flex-direction:column;gap:8px">
-        <b>Mesários com acesso</b>
+        <b>Mesários de todas as peladas</b>
         <ul class="edlist" id="edList"></ul>
-        <span class="sub">Para virar mesário, a pessoa pede pelo site e você aprova. Não existe mais código de mesário.</span>
         <label class="sub" for="aAdmin">Novo código do administrador (o seu)</label><input type="text" id="aAdmin" autocomplete="off" inputmode="numeric">
         <button class="btn small" id="aSave">Trocar meu código</button>
         <button class="btn ghost small" id="aKick">Tirar o acesso de todos os mesários</button>
@@ -437,6 +443,7 @@ td{font-weight:500}
       <ul class="roster" id="queue"></ul>
     </section>
     <button class="btn ghost" id="btnHistG" type="button">📜 Histórico da pelada</button>
+    <button class="btn ghost" id="btnCreateG" type="button" hidden>🏐 Abrir outra pelada (você organiza)</button>
     <section id="inviteWrap" hidden>
       <button class="btn" id="btnInvite">📲 Chamar a galera para esta pelada</button>
       <span class="sub">Gera um link e um QR code que abrem direto nesta quadra.</span>
@@ -591,7 +598,7 @@ function loadLocal(){
   if(f&&peladas[f]){curId=f;S=Object.assign(fresh(),peladas[f])}
   else S=fresh();
   const cfg=lsGet("vdg_cfg");if(cfg&&S.phase==="setup")S.cfg=cfg;
-  const role=lsGet("vdg_role");if(role){canWrite=!!role.canWrite;isAdmin=!!role.isAdmin}
+  const role=lsGet("vdg_role");if(role){isAdmin=!!role.isAdmin;globalEd=!!(role.globalEd||role.canWrite)}
   serverRev=(lsGet("vdg_srv")||{})[curId]||0;
 }
 function saveLocal(){
@@ -635,11 +642,14 @@ async function pushRemote(){
       const ref=DB.doc("peladas/"+id),base=serverRev,n=pendingActs.length;
       const body={date:S.date,label:S.label,ended:!!S.ended,rev:S.rev,by:uid||"",json:JSON.stringify(S)};
       let conflict=null;
+      let made=null;
       await FS.runTransaction(async tx=>{
-        conflict=null;const snap=await tx.get(ref);
+        conflict=null;made=null;const snap=await tx.get(ref);
         if(snap.exists&&(snap.data().rev||0)!==base){conflict=snap.data();return}
+        if(!snap.exists){const ar=aclRef(id);const as=await tx.get(ar);if(!as.exists){made={owner:uid,ownerName:myName(),eds:{},at:Date.now()};tx.set(ar,made)}}
         tx.set(ref,body);
       });
+      if(made){aclOf[id]=made;creating=false;recalcWrite();renderAll()}
       if(id!==curId)break;
       if(conflict){rebase(conflict);dirty=pendingActs.length>0;continue}
       serverRev=body.rev;pendingActs.splice(0,n);saveLocal();
@@ -677,6 +687,7 @@ function purgeBefore(at){
   if(gone)show(canWrite?"vSetup":"vWait");
 }
 function watchPelada(id){
+  if(remote)watchCur(id);
   if(!remote||id===watchingId)return;
   watchingId=id;
   if(unsubPelada){unsubPelada();unsubPelada=null}
@@ -694,7 +705,7 @@ function watchPelada(id){
 }
 function follow(id){
   if(!peladas[id])return;
-  preparing=false;curId=id;S=Object.assign(fresh(),peladas[id]);seenEvt=S.evt;sel=null;pendingActs=[];
+  preparing=false;creating=false;curId=id;S=Object.assign(fresh(),peladas[id]);seenEvt=S.evt;sel=null;pendingActs=[];
   serverRev=(lsGet("vdg_srv")||{})[id]||S.rev||0;
   $("sheet").hidden=true;saveLocal();watchingId=null;watchPelada(id);
   show(S.phase==="setup"?"vSetup":(view==="vRank"?"vRank":"vGame"));
@@ -707,15 +718,32 @@ function autoFollow(){
   if(act.length===1)follow(act[0]);
 }
 
-// --- acesso: código de mesário e administrador ---
+// --- acesso ---
+// administrador geral: tudo, em todas as peladas (entra com o código de administrador)
+// organizador: quem abriu a pelada; marca, ajusta e aprova mesários daquela pelada
+// mesário da pelada: aprovado pelo organizador ou pelo administrador; marca só naquela pelada
+// mesário geral (antigo, aprovado antes): marca em todas
+let globalEd=false,creating=false,aclOf={},pelRole=null,myEdName="",myReq=null,curReqs=[],eds=[],askedAt=0,unsubCur=null,unsubReqs=null,unsubAdm=null,reqOpen=false;
+const myName=()=>lsGet("vdg_myname")||"";
+const aclRef=id=>DB.doc("peladas/"+id+"/acl/main");
+const reqRef=(id,u)=>DB.doc("peladas/"+id+"/requests/"+u);
+function recalcWrite(){
+  if(!remote){pelRole=canWrite?"admin":null;return}
+  const a=curId?aclOf[curId]:null;
+  pelRole=isAdmin?"admin":globalEd?"global":(a&&uid&&a.owner===uid)?"owner":(a&&uid&&a.eds&&a.eds[uid])?"ed":(creating&&!curId)?"creating":null;
+  canWrite=!!pelRole;
+  myEdName=(a&&uid&&a.eds&&a.eds[uid])||myEdName;
+}
 async function refreshRole(){
-  if(!uid){canWrite=false;isAdmin=false}
+  if(!uid){isAdmin=false;globalEd=false}
   else{
     try{isAdmin=(await FS.doc(GP+"admins/"+uid).get()).exists}catch(e){}
-    try{const ed=await FS.doc(GP+"editors/"+uid).get();canWrite=isAdmin||ed.exists;myEdName=ed.exists&&ed.data()?(ed.data().name||""):""}catch(e){}
+    try{const ed=await FS.doc(GP+"editors/"+uid).get();globalEd=ed.exists;if(ed.exists&&ed.data()&&ed.data().name)myEdName=ed.data().name}catch(e){}
   }
-  lsSet("vdg_role",{canWrite,isAdmin});
-  if(remote&&uid)watchMine();if(isAdmin)watchAdmin();
+  recalcWrite();
+  lsSet("vdg_role",{isAdmin,globalEd});
+  if(isAdmin)watchAdmin();
+  watchCur(curId,true);
 }
 async function ensureUser(){
   if(AUTH.currentUser){uid=AUTH.currentUser.uid;return uid}
@@ -724,15 +752,15 @@ async function ensureUser(){
 async function enterCode(code){
   code=String(code||"").trim();if(!code)return {ok:false,msg:"Digite o código."};
   try{await ensureUser()}catch(e){return {ok:false,msg:"Sem internet. Conecte e tente de novo."}}
-  // só o organizador entra com código; mesário entra pedindo e sendo aprovado
+  // só o administrador geral entra com código
   try{await FS.doc(GP+"admins/"+uid).set({pin:code,at:Date.now()});await refreshRole();return {ok:true,admin:true}}catch(e){
     try{await refreshRole();if(isAdmin)return {ok:true,admin:true}}catch(x){}
-    return {ok:false,msg:e&&e.code==="unavailable"?"Sem internet. Conecte e tente de novo.":"Código errado. Este acesso é só para quem organiza. Para marcar pontos, use “Quer marcar os pontos?” e peça para ser mesário."}}
+    return {ok:false,msg:e&&e.code==="unavailable"?"Sem internet. Conecte e tente de novo.":"Código errado. Este acesso é só para o administrador. Para marcar pontos, peça para ser mesário ou abra uma pelada nova."}}
 }
 async function leaveRole(){
   try{await FS.doc(GP+"editors/"+uid).delete()}catch(e){}
   try{await FS.doc(GP+"admins/"+uid).delete()}catch(e){}
-  await refreshRole();
+  await refreshRole();renderAll();
 }
 async function firstSetup(adminPin,editorPin){
   await ensureUser();
@@ -744,50 +772,88 @@ async function firstSetup(adminPin,editorPin){
   groupMissing=false;await refreshRole();
 }
 async function changeCodes(adminPin,editorPin){await FS.doc(GP+"private/secret").set({adminPin,editorPin})}
-// --- pedidos para ser mesário: a pessoa pede, o administrador aprova ---
-let myEdName="",myReq=null,reqs=[],eds=[],unsubMine=null,unsubAdm=null,askedAt=0;
-const myName=()=>lsGet("vdg_myname")||"";
-async function requestAccess(name){
-  name=String(name||"").trim().replace(/\s+/g," ").slice(0,40);if(!name)return {ok:false,msg:"Digite seu nome."};
-  try{await ensureUser()}catch(e){return {ok:false,msg:"Sem internet. Conecte e tente de novo."}}
-  lsSet("vdg_myname",name);
-  try{await FS.doc(GP+"requests/"+uid).set({name,at:Date.now()});askedAt=Date.now();watchMine();return {ok:true}}
-  catch(e){return {ok:false,msg:e&&e.code==="unavailable"?"Sem internet. Conecte e tente de novo.":"Os pedidos ainda não foram ligados pelo administrador. Por enquanto, use o código de mesário."}}
-}
-async function cancelRequest(){try{await FS.doc(GP+"requests/"+uid).delete()}catch(e){}myReq=null;renderAll()}
-function watchMine(){
-  if(!remote||!uid||unsubMine)return;
-  const a=FS.doc(GP+"requests/"+uid).onSnapshot(s=>{
-    const had=!!myReq;myReq=s.exists?s.data():null;
+// ouve, da pelada aberta: quem organiza e quem é mesário (acl), o meu pedido e, para organizador/administrador, os pedidos
+function watchCur(id,force){
+  if(!remote)return;
+  if(!force&&unsubCur&&unsubCur.id===id)return;
+  if(unsubCur&&unsubCur.id===id&&unsubCur.uid===uid)return manageReqs();
+  if(unsubCur){unsubCur();unsubCur=null}
+  stopReqs();myReq=null;
+  if(!id)return;
+  const myUid=uid;
+  const a=aclRef(id).onSnapshot(sn=>{
+    const before=canWrite,wasEd=pelRole==="ed";
+    aclOf[id]=sn.exists?sn.data():null;if(id!==curId)return;
+    recalcWrite();
+    if(!before&&canWrite&&pelRole==="ed"&&askedAt){askedAt=0;approvedSheet()}
+    if(wasEd&&!canWrite)netNote("Seu acesso de mesário nesta pelada foi retirado. Para marcar de novo, peça acesso.");
+    manageReqs();renderAll()},()=>{});
+  let b=()=>{};
+  if(myUid)b=reqRef(id,myUid).onSnapshot(sn=>{
+    const had=!!myReq;myReq=sn.exists?sn.data():null;
     if(had&&!myReq)setTimeout(()=>{if(!canWrite&&!myReq&&askedAt)toast("Seu pedido para ser mesário não foi aprovado. Fale com quem organiza.");askedAt=0},2500);
     renderAll()},()=>{});
-  const b=FS.doc(GP+"editors/"+uid).onSnapshot(async()=>{
-    const before=canWrite;await refreshRole();
-    if(!before&&canWrite&&!isAdmin&&askedAt){askedAt=0;approvedSheet()}
-    if(before&&!canWrite)netNote("Este celular não é mais mesário. Para marcar de novo, peça acesso.");
-    renderAll()},()=>{});
-  unsubMine=()=>{a();b()};
+  unsubCur=()=>{a();b()};unsubCur.id=id;unsubCur.uid=myUid;
 }
+function stopReqs(){if(unsubReqs){unsubReqs();unsubReqs=null}curReqs=[]}
+function manageReqs(){
+  const id=curId,want=remote&&id&&(pelRole==="admin"||pelRole==="owner");
+  if(!want){stopReqs();return}
+  if(unsubReqs&&unsubReqs.id===id)return;
+  stopReqs();
+  unsubReqs=DB.collection("peladas/"+id+"/requests").onSnapshot(q=>{
+    if(id!==curId)return;
+    const prev=new Set(curReqs.map(r=>r.uid));
+    curReqs=q.docs.map(d=>Object.assign({uid:d.id},d.data())).sort((x,y)=>(x.at||0)-(y.at||0));
+    const nw=curReqs.filter(r=>!prev.has(r.uid));
+    if(nw.length&&prev.size+nw.length>0&&unsubReqs&&unsubReqs.ready){toast("🔔 "+nw.map(r=>r.name).join(", ")+" pediu para ser mesário.");try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}
+    if(unsubReqs)unsubReqs.ready=true;
+    if(reqOpen)renderReqs();renderAll()},()=>{});
+  unsubReqs.id=id;
+}
+async function requestAccess(name){
+  name=String(name||"").trim().replace(/\s+/g," ").slice(0,40);if(!name)return {ok:false,msg:"Digite seu nome."};
+  if(!curId)return {ok:false,msg:"Escolha primeiro a pelada que você quer marcar."};
+  try{await ensureUser()}catch(e){return {ok:false,msg:"Sem internet. Conecte e tente de novo."}}
+  lsSet("vdg_myname",name);
+  watchCur(curId,true);
+  try{await reqRef(curId,uid).set({name,at:Date.now()});askedAt=Date.now();return {ok:true}}
+  catch(e){return {ok:false,msg:e&&e.code==="unavailable"?"Sem internet. Conecte e tente de novo.":"Não deu para enviar o pedido. Avise o administrador: as regras do banco precisam ser atualizadas."}}
+}
+async function cancelRequest(){try{await reqRef(curId,uid).delete()}catch(e){}myReq=null;askedAt=0;renderAll()}
+async function approveReq(u){
+  const r=curReqs.find(x=>x.uid===u);if(!r||!curId)return;
+  // pelada antiga, sem organizador registrado: o administrador fica como organizador
+  const a=aclOf[curId]||{owner:uid,ownerName:myName()||"Administrador",eds:{},at:Date.now()};const eds2=Object.assign({},a.eds||{});eds2[u]=r.name;
+  const b=FS.batch();b.set(aclRef(curId),Object.assign({},a,{eds:eds2}));b.delete(reqRef(curId,u));await b.commit();
+}
+async function refuseReq(u){await reqRef(curId,u).delete()}
+async function revokePelEd(u){const a=aclOf[curId];if(!a)return;const eds2=Object.assign({},a.eds||{});delete eds2[u];await aclRef(curId).set(Object.assign({},a,{eds:eds2}))}
+// administrador: mesários gerais (aprovados antes desta versão)
 function watchAdmin(){
   if(!remote||!isAdmin||unsubAdm)return;
-  const a=FS.collection(GP+"requests").onSnapshot(q=>{
-    const prev=new Set(reqs.map(r=>r.uid));
-    reqs=q.docs.map(d=>Object.assign({uid:d.id},d.data())).sort((x,y)=>(x.at||0)-(y.at||0));
-    const nw=reqs.filter(r=>!prev.has(r.uid));
-    if(nw.length){toast("🔔 "+nw.map(r=>r.name).join(", ")+" pediu para ser mesário.");try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}
-    if(reqOpen)renderReqs();renderAll()},()=>{});
-  const b=FS.collection(GP+"editors").onSnapshot(q=>{eds=q.docs.map(d=>Object.assign({uid:d.id},d.data())).sort((x,y)=>(x.at||0)-(y.at||0));renderEditors()},()=>{});
-  unsubAdm=()=>{a();b()};
+  unsubAdm=FS.collection(GP+"editors").onSnapshot(q=>{eds=q.docs.map(d=>Object.assign({uid:d.id},d.data())).sort((x,y)=>(x.at||0)-(y.at||0));renderEditors()},()=>{});
 }
-async function approveReq(u){const r=reqs.find(x=>x.uid===u);if(!r)return;const b=FS.batch();b.set(FS.doc(GP+"editors/"+u),{name:r.name,at:Date.now(),by:uid});b.delete(FS.doc(GP+"requests/"+u));await b.commit()}
-async function refuseReq(u){await FS.doc(GP+"requests/"+u).delete()}
 async function revokeEditor(u){await FS.doc(GP+"editors/"+u).delete()}
 async function removeAllEditors(){
   const q=await FS.collection(GP+"editors").get();let n=0;
   for(const d of q.docs){if(d.id!==uid){await d.ref.delete();n++}}
   return n;
 }
-
+// qualquer pessoa pode abrir uma pelada nova e vira o organizador dela
+function openCreate(){
+  const c=$("resCard");
+  c.innerHTML='<div class="emo" aria-hidden="true">🏐</div><div class="big" id="resTitle" style="font-size:1.4rem">Abrir pelada nova</div>'+
+    '<span class="sub">Você vira o organizador desta pelada: sorteia as duplas, marca os pontos, mexe nos ajustes e aprova quem pedir para ser mesário.</span>'+
+    '<input type="text" id="crName" maxlength="40" autocomplete="name" placeholder="Seu nome" aria-label="Seu nome">'+
+    '<span class="err" id="crErr" role="alert"></span><button class="btn" id="crGo" type="button">Abrir pelada</button><button class="btn ghost" id="crX" type="button">Cancelar</button>';
+  $("crName").value=myName();$("sheet").hidden=false;try{$("crName").focus()}catch(e){}
+  $("crX").onclick=()=>{$("sheet").hidden=true};
+  const go=async()=>{const n=$("crName").value.trim().replace(/\s+/g," ").slice(0,40);if(!n){$("crErr").textContent="Digite seu nome.";return}
+    $("crGo").disabled=true;try{await ensureUser()}catch(e){$("crGo").disabled=false;$("crErr").textContent="Sem internet. Conecte e tente de novo.";return}
+    lsSet("vdg_myname",n);creating=true;$("sheet").hidden=true;newPelada()};
+  $("crGo").onclick=go;$("crName").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+}
 async function connect(){
   const cfg=window.VDG_FIREBASE;
   if(!window.firebase||!cfg||!cfg.apiKey){netNote("Este site ainda não está ligado ao banco de dados. Funciona só neste celular.");canWrite=true;isAdmin=true;renderAll();return}
@@ -797,6 +863,7 @@ async function connect(){
   AUTH=firebase.auth();
   DB={doc:p=>FS.doc(GP+p),collection:p=>FS.collection(GP+p)};remote=true;
   AUTH.onAuthStateChanged(async u=>{uid=u?u.uid:null;await refreshRole();renderAll();if(canWrite&&pendingActs.length)pushRemote()});
+  recalcWrite();
   try{const g=await FS.doc("groups/"+GROUP).get();groupMissing=!g.exists}catch(e){}
   if(groupMissing){show("vFirst");return}
   try{const lz=await DB.doc("meta/limpeza").get();if(lz.exists&&lz.data().at)purgeBefore(lz.data().at)}catch(e){}
@@ -1022,9 +1089,9 @@ function whyNoPoint(){
   if(!canWrite){
     const c=$("resCard");
     c.innerHTML='<div class="emo" aria-hidden="true">🔑</div><div class="big" id="resTitle" style="font-size:1.4rem">Para marcar pontos</div>'+
-      '<span class="sub">'+(myReq?"Seu pedido já foi enviado. Assim que o administrador aprovar, o placar fica liberado aqui.":"Quem abre o link só acompanha. Para marcar, toque em <b>Quero ser mesário</b>: o administrador aprova pelo celular dele, sem código.")+'</span>'+
+      '<span class="sub">'+(myReq?"Seu pedido já foi enviado. Assim que o administrador aprovar, o placar fica liberado aqui.":"Quem abre o link só acompanha. Para marcar, peça para ser mesário no cartão do topo: o organizador desta pelada aprova pelo celular, sem código.")+'</span>'+
       (myReq?'':'<button class="btn" id="whyCode" type="button">🙋 Quero ser mesário</button>')+'<button class="btn ghost" id="whyX" type="button">'+(myReq?"OK":"Só acompanhar")+'</button>';
-    $("sheet").hidden=false;if($("whyCode"))$("whyCode").onclick=openRequest;$("whyX").onclick=()=>{$("sheet").hidden=true};return true}
+    $("sheet").hidden=false;if($("whyCode"))$("whyCode").onclick=()=>{$("sheet").hidden=true;lsSet("vdg_askhide",false);renderRole();window.scrollTo(0,0);try{$("askName").focus()}catch(e){}};$("whyX").onclick=()=>{$("sheet").hidden=true};return true}
   if(S.ended){
     const c=$("resCard");
     c.innerHTML='<div class="emo" aria-hidden="true">🏁</div><div class="big" id="resTitle" style="font-size:1.4rem">Pelada encerrada</div>'+
@@ -1361,16 +1428,18 @@ function renderRank(){
 function sortedIds(){return Object.keys(peladas).filter(id=>peladas[id].phase!=="setup").sort((a,b)=>{const A=peladas[a],B=peladas[b];return (B.date||"").localeCompare(A.date||"")||(A.ended-B.ended)||(A.label||"").localeCompare(B.label||"")})}
 function renderPicker(){
   const ids=sortedIds();
-  const show2=ids.length>=2||(ids.length>=1&&!curId)||(canWrite&&ids.length>=1);
+  const show2=ids.length>=2||(ids.length>=1&&!curId)||((canWrite||remote)&&ids.length>=1);
   $("pickBar").hidden=!show2;if(!show2)return;
   let h=(!curId?'<option value="" selected>'+(preparing?"Nova pelada (em preparo)":"Escolha uma pelada")+'</option>':"");
   h+=ids.map(id=>{const p=peladas[id];return '<option value="'+esc(id)+'"'+(id===curId?" selected":"")+'>'+esc(pTitle(p))+(p.ended?" · encerrada":"")+'</option>'}).join("");
-  if(canWrite)h+='<option value="__new">+ Nova pelada ou outra quadra</option>';
+  if(canWrite||remote)h+='<option value="__new">+ Abrir pelada nova</option>';
   $("pSel").innerHTML=h;
 }
 $("btnShareRank").onclick=()=>shareRanking(S);
-$("pSel").onchange=()=>{const v=$("pSel").value;if(v==="__new")newPelada();else if(v)follow(v);renderPicker()};
+$("pSel").onchange=()=>{const v=$("pSel").value;if(v==="__new"){if(remote&&!isAdmin&&!globalEd)openCreate();else newPelada()}else if(v)follow(v);renderPicker()};
+$("btnCreateW").onclick=openCreate;$("btnCreateG").onclick=openCreate;
 function renderWait(){
+  const cw=remote&&!groupMissing&&!isAdmin&&!globalEd;$("btnCreateW").hidden=!cw;$("createWSub").hidden=!cw;
   const ids=sortedIds();const act=ids.filter(id=>!peladas[id].ended);
   $("waitTitle").textContent=ids.length?"Escolha a pelada":"Aguardando a pelada";
   $("waitSub").textContent=ids.length?"Toque na quadra ou período que você quer acompanhar.":"Quando o organizador sortear as duplas, o placar aparece aqui sozinho.";
@@ -1428,7 +1497,7 @@ $("btnDel").onclick=async()=>{
   if(!confirmDel){confirmDel=true;$("btnDel").textContent="Toque de novo para apagar “"+pTitle(S)+"” de vez";setTimeout(()=>{confirmDel=false;$("btnDel").textContent="Apagar esta pelada"},4000);return}
   confirmDel=false;$("btnDel").textContent="Apagar esta pelada";
   const id=curId,title=pTitle(S);
-  if(remote){try{await DB.doc("peladas/"+id).delete()}catch(e){$("delMsg").textContent="Não consegui apagar agora. Tente de novo em instantes.";return}}
+  if(remote){try{try{await aclRef(id).delete()}catch(x){}await DB.doc("peladas/"+id).delete()}catch(e){$("delMsg").textContent="Não consegui apagar agora. Tente de novo em instantes.";return}}
   delete peladas[id];curId=null;watchPelada(null);saveLocal();
   const left=sortedIds();
   if(left.length)follow(left[0]);else newPelada();
@@ -1511,7 +1580,7 @@ $("btnUsoCopy").onclick=()=>{
 /* ---------- auditoria humana das partidas ---------- */
 // Alguém confere cada resultado (✅) ou corrige (✏️). O valor original fica guardado e o ranking é recalculado das partidas.
 // Mesário audita a pelada do dia; administrador audita qualquer dia.
-function canFix(st){const adm=(typeof isAdmin!=="undefined")?isAdmin:canWrite;return st===S&&!!canWrite&&(adm||S.date===today())}
+function canFix(st){const adm=(typeof isAdmin!=="undefined")?isAdmin:canWrite;return st===S&&!!canWrite&&(adm||(typeof pelRole!=="undefined"&&pelRole==="owner")||S.date===today())}
 function auditDo(fn){if(typeof act==="function")act(fn);else fn()}
 function auditInfo(st){const h=st.history||[];const ok=h.filter(x=>x.ok).length;return{n:h.length,ok,fix:h.filter(x=>x.fix).length,all:!!h.length&&ok===h.length}}
 function hNames(h,side){return ((side==="w"?h.wa:h.la)||String(side==="w"?h.w:h.l).split(" e ")).slice()}
@@ -1650,50 +1719,63 @@ uiLabel();
 function renderRole(){
   const rb=$("roleBar");
   // só redesenha quando o estado muda (o placar ao vivo redesenha a tela o tempo todo e apagaria o nome sendo digitado)
-  let k,draw;
+  let k,draw;const live=curId&&S.phase!=="setup";
   if(!remote||groupMissing){k="off"}
-  else if(!canWrite&&myReq){k="wait|"+(myReq.name||"");draw=()=>{rb.innerHTML='<span>⏳ Pedido enviado como <b></b>. Aguardando o administrador aprovar.</span><button class="btn ghost small" id="btnCancelReq" type="button">Cancelar</button>';rb.querySelector("b").textContent=myReq.name||"";$("btnCancelReq").onclick=cancelRequest}}
+  else if(!canWrite&&myReq){k="wait|"+(myReq.name||"");draw=()=>{rb.innerHTML='<span>⏳ Pedido enviado como <b></b>. Aguardando o organizador aprovar.</span><button class="btn ghost small" id="btnCancelReq" type="button">Cancelar</button>';rb.querySelector("b").textContent=myReq.name||"";$("btnCancelReq").onclick=cancelRequest}}
+  else if(!canWrite&&!live){k="off"}
   else if(!canWrite&&lsGet("vdg_askhide")){k="mini";draw=()=>{rb.innerHTML='<span>👀 Você está acompanhando ao vivo.</span><button class="btn small" id="btnIAm" type="button">🙋 Quero ser mesário</button>';$("btnIAm").onclick=()=>{lsSet("vdg_askhide",false);renderRole();try{$("askName").focus()}catch(e){}}}}
-  else if(!canWrite){k="ask";draw=()=>{
+  else if(!canWrite){const on=(aclOf[curId]&&aclOf[curId].ownerName)||"";k="ask|"+on;draw=()=>{
     rb.innerHTML='<div class="askT">🙋 Quer marcar os pontos?</div>'+
-      '<span class="sub">Peça para ser mesário. O administrador aprova pelo celular dele e o placar libera aqui na hora.</span>'+
+      '<span class="sub" id="askSub"></span>'+
       '<div class="askF"><input type="text" id="askName" maxlength="40" autocomplete="name" placeholder="Seu nome" aria-label="Seu nome"><button class="btn" id="askGo" type="button">Pedir</button></div>'+
       '<span class="err" id="askErr" role="alert"></span>'+
       '<div class="askL" style="justify-content:flex-end"><button class="linkbtn" id="askHide" type="button">Só vou acompanhar</button></div>';
+    $("askSub").textContent="Peça para ser mesário desta pelada. "+(on?on+", que organiza,":"O organizador")+" aprova pelo celular e o placar libera aqui na hora.";
     $("askName").value=myName();
     const go=async()=>{const b=$("askGo");b.disabled=true;b.textContent="Enviando…";const r=await requestAccess($("askName").value);
       if($("askGo")){$("askGo").disabled=false;$("askGo").textContent="Pedir"}
       if(!r.ok){if($("askErr"))$("askErr").textContent=r.msg;return}
-      toast("⏳ Pedido enviado. Assim que o administrador aprovar, o placar libera aqui.");renderRole()};
+      toast("⏳ Pedido enviado. Assim que o organizador aprovar, o placar libera aqui.");renderRole()};
     $("askGo").onclick=go;$("askName").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
     $("askHide").onclick=()=>{lsSet("vdg_askhide",true);renderRole()}}}
-  else if(isAdmin&&reqs.length){k="reqs|"+reqs.length;draw=()=>{rb.innerHTML='<span>🔔 <b>'+reqs.length+'</b> '+(reqs.length>1?"pedidos":"pedido")+' para ser mesário.</span><button class="btn small" id="btnReqs" type="button">Ver</button>';$("btnReqs").onclick=openReqs}}
+  else if((pelRole==="admin"||pelRole==="owner")&&curReqs.length){k="reqs|"+curReqs.length;draw=()=>{rb.innerHTML='<span>🔔 <b>'+curReqs.length+'</b> '+(curReqs.length>1?"pedidos":"pedido")+' para ser mesário desta pelada.</span><button class="btn small" id="btnReqs" type="button">Ver</button>';$("btnReqs").onclick=openReqs}}
   else{k="off"}
   rb.hidden=k==="off";
+  if(rb.dataset.k!==k){rb.dataset.k=k;rb.className="rolebar"+(k.startsWith("ask")?" ask":"")+(k.startsWith("reqs")?" alert":"");if(draw)draw()}
   renderFootRole();
-  if(rb.dataset.k!==k){rb.dataset.k=k;rb.className="rolebar"+(k==="ask"?" ask":"")+(k.startsWith("reqs")?" alert":"");if(draw)draw()}
+  const cg=remote&&!groupMissing&&!canWrite;$("btnCreateG").hidden=!cg;
   $("accessSec").hidden=!remote||!canWrite;
-  $("accessInfo").textContent=isAdmin?"👑 Você é o administrador neste celular.":"🔑 Este celular é mesário: marca pontos, organiza as duplas e muda os ajustes.";
-  $("adminBox").hidden=!isAdmin;if(isAdmin)renderEditors();
+  $("accessInfo").textContent={admin:"👑 Você é o administrador geral neste celular: tem acesso a tudo.",global:"🔑 Este celular é mesário de todas as peladas.",owner:"🏐 Você é o organizador desta pelada: aprova mesários, marca os pontos e mexe nos ajustes.",ed:"🔑 Você é mesário desta pelada.",creating:"🏐 Você vai organizar esta pelada nova."}[pelRole]||"";
+  $("pelBox").hidden=!(pelRole==="admin"||pelRole==="owner")||!curId;
+  $("adminBox").hidden=!isAdmin;$("btnLeave").hidden=!(isAdmin||globalEd);
+  $("btnLeave").textContent=isAdmin?"Sair do modo administrador neste celular":"Sair do modo mesário neste celular";
+  renderEditors();
 }
 function renderFootRole(){
   const f=$("footRole");if(!f)return;
   if(!remote||groupMissing){f.hidden=true;return}
-  f.hidden=false;const k=isAdmin?"adm":canWrite?"ed|"+(myEdName||""):"spec";
+  f.hidden=false;const on=(curId&&aclOf[curId]&&aclOf[curId].ownerName)||"";const k=(pelRole||"spec")+"|"+(myEdName||"")+"|"+on;
   if(f.dataset.k===k)return;f.dataset.k=k;
-  if(isAdmin)f.textContent="👑 Sou o organizador neste celular";
-  else if(canWrite)f.textContent="🔑 Sou mesário"+(myEdName?" · "+myEdName:"");
-  else{f.innerHTML='<button class="linkbtn" id="footOrg" type="button">Sou o organizador</button>';$("footOrg").onclick=openCode}
+  const t={admin:"👑 Administrador geral",global:"🔑 Sou mesário (todas as peladas)"+(myEdName?" · "+myEdName:""),owner:"🏐 Sou o organizador desta pelada",ed:"🔑 Sou mesário desta pelada"+(myEdName?" · "+myEdName:""),creating:"🏐 Organizando uma pelada nova"}[pelRole];
+  if(t){f.textContent=t;if(on&&pelRole!=="owner"){const o=document.createElement("small");o.style.cssText="display:block;font-weight:400";o.textContent="Organizador desta pelada: "+on;f.append(o)}}
+  else{f.innerHTML=(on?'<small style="display:block;font-weight:400">Organizador desta pelada: <b></b></small>':'')+'<button class="linkbtn" id="footOrg" type="button">Sou o administrador</button>';if(on)f.querySelector("b").textContent=on;$("footOrg").onclick=openCode}
+}
+function edRow(name,onTake){
+  const li=document.createElement("li");const sp=document.createElement("span");sp.textContent=name;
+  const bt=document.createElement("button");bt.className="btn ghost small";bt.type="button";bt.textContent="Tirar";
+  bt.onclick=async()=>{if(bt.dataset.arm!=="1"){bt.dataset.arm="1";bt.textContent="Confirmar";return}bt.disabled=true;try{await onTake()}catch(x){bt.disabled=false;bt.textContent="Tirar";toast("Não deu agora. Confira a internet.")}};
+  li.append(sp,bt);return li;
 }
 function renderEditors(){
-  const ul=$("edList");if(!ul)return;
-  ul.innerHTML=eds.length?"":'<li class="sub">Nenhum mesário além de você.</li>';
-  eds.forEach(e=>{if(e.uid===uid)return;const li=document.createElement("li");const sp=document.createElement("span");sp.textContent=e.name?("🔑 "+e.name):"🔑 Sem nome (entrou com código)";
-    const bt=document.createElement("button");bt.className="btn ghost small";bt.type="button";bt.textContent="Tirar";
-    bt.onclick=async()=>{if(bt.dataset.arm!=="1"){bt.dataset.arm="1";bt.textContent="Confirmar";return}bt.disabled=true;try{await revokeEditor(e.uid)}catch(x){bt.disabled=false;bt.textContent="Tirar";toast("Não deu agora. Confira a internet.")}};
-    li.append(sp,bt);ul.append(li)});
+  const ul=$("edList");
+  if(ul){ul.innerHTML="";const list=eds.filter(e=>e.uid!==uid);
+    if(!list.length)ul.innerHTML='<li class="sub">Nenhum.</li>';
+    list.forEach(e=>ul.append(edRow(e.name?("🔑 "+e.name):"🔑 Sem nome (entrou com código)",()=>revokeEditor(e.uid))))}
+  const pl=$("pelEdList");
+  if(pl){pl.innerHTML="";const a=curId?aclOf[curId]:null;const m=Object.entries((a&&a.eds)||{});
+    if(!m.length)pl.innerHTML='<li class="sub">Nenhum mesário aprovado nesta pelada ainda.</li>';
+    m.forEach(([u,n])=>pl.append(edRow("🔑 "+n,()=>revokePelEd(u))))}
 }
-let reqOpen=false;
 function openRequest(){
   const c=$("resCard");
   c.innerHTML='<div class="emo" aria-hidden="true">🙋</div><div class="big" id="resTitle" style="font-size:1.4rem">Quero ser mesário</div>'+
@@ -1711,7 +1793,7 @@ function openRequest(){
 }
 function approvedSheet(){
   const c=$("resCard");
-  c.innerHTML='<div class="emo" aria-hidden="true">✅</div><div class="big" id="resTitle" style="font-size:1.4rem">Você agora é mesário!</div><span class="sub">O administrador aprovou. Este celular já pode marcar os pontos e organizar as duplas.</span><button class="btn" id="apOk" type="button">Começar</button>';
+  c.innerHTML='<div class="emo" aria-hidden="true">✅</div><div class="big" id="resTitle" style="font-size:1.4rem">Você agora é mesário!</div><span class="sub">O organizador aprovou. Este celular já pode marcar os pontos e organizar as duplas desta pelada.</span><button class="btn" id="apOk" type="button">Começar</button>';
   $("sheet").hidden=false;$("apOk").onclick=()=>{$("sheet").hidden=true;show(curId?"vGame":"vSetup")};
 }
 function openReqs(){reqOpen=true;renderReqs();$("sheet").hidden=false}
@@ -1719,8 +1801,8 @@ function renderReqs(){
   const c=$("resCard");
   c.innerHTML='<div class="emo" aria-hidden="true">🔔</div><div class="big" id="resTitle" style="font-size:1.4rem">Pedidos para ser mesário</div><div id="reqList" style="display:flex;flex-direction:column;gap:10px"></div><button class="btn ghost" id="reqsX" type="button">Fechar</button>';
   const box=$("reqList");
-  if(!reqs.length)box.innerHTML='<span class="sub">Nenhum pedido agora.</span>';
-  reqs.forEach(r=>{const d=document.createElement("div");d.className="reqitem";
+  if(!curReqs.length)box.innerHTML='<span class="sub">Nenhum pedido agora.</span>';
+  curReqs.forEach(r=>{const d=document.createElement("div");d.className="reqitem";
     d.innerHTML='<b></b><span class="sub">pediu às '+esc(hhmm(r.at))+'</span><div class="row"><button class="btn small" type="button">✅ Aprovar</button><button class="btn ghost small" type="button">✖ Recusar</button></div>';
     d.querySelector("b").textContent=r.name||"Sem nome";
     const [ok,no]=d.querySelectorAll("button");
@@ -1731,8 +1813,8 @@ function renderReqs(){
 }
 function openCode(){
   const c=$("resCard");
-  c.innerHTML='<div class="emo" aria-hidden="true">👑</div><div class="big" id="resTitle" style="font-size:1.5rem">Sou o organizador</div>'+
-    '<span class="sub">Digite o código de administrador. Só para quem organiza a pelada.</span>'+
+  c.innerHTML='<div class="emo" aria-hidden="true">👑</div><div class="big" id="resTitle" style="font-size:1.5rem">Administrador</div>'+
+    '<span class="sub">Digite o código de administrador. Só para o administrador geral do app.</span>'+
     '<input type="text" id="codeIn" autocomplete="off" inputmode="numeric" placeholder="Código de administrador">'+
     '<span class="err" id="codeErr" role="alert"></span><button class="btn" id="codeGo">Entrar</button><button class="btn ghost" id="codeX">Cancelar</button>';
   $("sheet").hidden=false;$("codeIn").focus();
@@ -1775,6 +1857,7 @@ $("fGo").onclick=async()=>{
 /* ---------- nav ---------- */
 let view="vSetup";
 function show(v){
+  recalcWrite();
   if(groupMissing)v="vFirst";
   else if(v==="vFirst")v=canWrite?"vSetup":"vWait";
   if(!isAdmin&&v==="vUso")v=canWrite?"vSetup":"vGame";
@@ -1785,6 +1868,7 @@ function show(v){
   try{localStorage.setItem("vdg_view",v)}catch(e){};window.scrollTo(0,0);renderAll()}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{sel=null;show(b.dataset.v)});
 function renderAll(){
+  recalcWrite();
   const live=S.phase!=="setup";
   const navBtns=[...document.querySelectorAll("nav button")];
   navBtns.forEach(b=>{b.hidden=(!canWrite&&(b.dataset.v==="vEdit"||b.dataset.v==="vSetup"))||(!isAdmin&&b.dataset.v==="vUso");b.setAttribute("aria-current",b.dataset.v===view?"page":"false")});
