@@ -1,6 +1,7 @@
 rules_version = '2';
 // Vôlei dos Guerreiros · regras do banco de dados
-// Todos leem as peladas. Só quem tem o código de mesário grava. Só o administrador apaga e troca os códigos.
+// Todos leem as peladas. Grava quem tem o código de mesário ou foi aprovado pelo administrador.
+// Só o administrador aprova pedidos, apaga peladas e troca os códigos.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
@@ -8,6 +9,11 @@ service cloud.firestore {
     function secretPath(gid) { return /databases/$(database)/documents/groups/$(gid)/private/secret; }
     function isAdmin(gid) { return signedIn() && exists(/databases/$(database)/documents/groups/$(gid)/admins/$(request.auth.uid)); }
     function isEditor(gid) { return signedIn() && (isAdmin(gid) || exists(/databases/$(database)/documents/groups/$(gid)/editors/$(request.auth.uid))); }
+    function reqPath(gid, u) { return /databases/$(database)/documents/groups/$(gid)/requests/$(u); }
+    function validRequest(d) {
+      return d.keys().hasOnly(['name','at']) && d.name is string
+        && d.name.size() >= 1 && d.name.size() <= 40 && d.at is number;
+    }
     function validCodes(d) {
       return d.keys().hasOnly(['adminPin','editorPin'])
         && d.adminPin is string && d.editorPin is string
@@ -38,9 +44,20 @@ service cloud.firestore {
       match /editors/{u} {
         allow get: if signedIn() && (request.auth.uid == u || isAdmin(gid));
         allow list: if isAdmin(gid);
-        allow create: if signedIn() && request.auth.uid == u
-          && (request.resource.data.pin == get(secretPath(gid)).data.editorPin
-              || request.resource.data.pin == get(secretPath(gid)).data.adminPin);
+        // entra com o código (o próprio celular) ou o administrador aprova um pedido existente
+        allow create: if signedIn() && (
+          (request.auth.uid == u
+            && (request.resource.data.pin == get(secretPath(gid)).data.editorPin
+                || request.resource.data.pin == get(secretPath(gid)).data.adminPin))
+          || (isAdmin(gid) && exists(reqPath(gid, u))
+              && request.resource.data.keys().hasOnly(['name','at','by'])));
+        allow delete: if signedIn() && (request.auth.uid == u || isAdmin(gid));
+      }
+      // pedidos para ser mesário: cada celular pede por si; só o administrador vê a lista
+      match /requests/{u} {
+        allow get: if signedIn() && (request.auth.uid == u || isAdmin(gid));
+        allow list: if isAdmin(gid);
+        allow create, update: if signedIn() && request.auth.uid == u && validRequest(request.resource.data);
         allow delete: if signedIn() && (request.auth.uid == u || isAdmin(gid));
       }
       match /peladas/{p} {
