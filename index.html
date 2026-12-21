@@ -1222,7 +1222,7 @@ function chipEl(s,label,extra){
 }
 function pairEl(t,i,id){
   const box=document.createElement("div");box.className="obox"+(t==="c"?" court":"")+(selPos&&selPos.t===t&&selPos.i===i?" on":"");
-  const head=document.createElement("button");head.type="button";head.className="opos";head.textContent=posLabel(t,i)+((S.streak[id]||0)?" · "+S.streak[id]+" seguidas":"");head.onclick=()=>tapPos({t,i});
+  const head=document.createElement("button");head.type="button";head.className="opos";head.textContent=posLabel(t,i)+((S.streak[id]||0)?" · "+(S.streak[id]===1?"1 vitória":S.streak[id]+" seguidas"):"");head.onclick=()=>tapPos({t,i});
   const row=document.createElement("div");row.className="orow";
   row.appendChild(chipEl({t:"p",id,k:"a"},S.pairs[id].a));row.appendChild(chipEl({t:"p",id,k:"b"},S.pairs[id].b));
   box.appendChild(head);box.appendChild(row);return box;
