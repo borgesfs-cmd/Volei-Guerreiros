@@ -393,6 +393,16 @@ td{font-weight:500}
       <div class="seg" id="segLimit"></div>
       <span class="sub" id="limitInfo"></span>
     </section>
+    <section>
+      <h2>Vitórias seguidas para mudar as duplas</h2>
+      <div class="seg" id="segMixWin"></div>
+      <span class="sub">A dupla que vencer esse número de partidas seguidas é desfeita e misturada com a que perdeu para ela.</span>
+    </section>
+    <section>
+      <h2>Derrotas seguidas para mudar as duplas</h2>
+      <div class="seg" id="segMixLose"></div>
+      <span class="sub">A dupla que perder esse número de partidas seguidas troca de parceiro com a última dupla da fila. Com número ímpar de atletas não precisa: a perdedora já se desfaz a cada derrota.</span>
+    </section>
     <span class="err" id="setupErr" role="alert"></span>
     <button class="btn" id="btnDraw">Sortear duplas e começar</button>
     <button class="btn ghost" id="btnUsoSetup" hidden>📊 Ver uso do app</button>
@@ -933,6 +943,8 @@ function renderSetup(){
   seg($("segTarget"),[[12,"12"],[15,"15"],[21,"21"]],()=>S.cfg.target,v=>S.cfg.target=v);
   seg($("segCourt"),[[0,"Desligada"],[5,"5"],[6,"6"],[7,"7"]],()=>S.cfg.mult,v=>S.cfg.mult=v);
   seg($("segLimit"),[[2,"2"],[3,"3"]],()=>S.cfg.limit,v=>S.cfg.limit=v);
+  seg($("segMixWin"),[[2,"2"],[3,"3"],[4,"4"]],()=>mixWin(),v=>S.cfg.mixWin=v);
+  seg($("segMixLose"),[[2,"2"],[3,"3"],[4,"4"]],()=>mixLose(),v=>S.cfg.mixLose=v);
   const n=parseNames().length;
   $("countInfo").textContent=n+" atletas"+(n%2&&n>0?" · número ímpar, um fica de fora em rodízio":"");
   $("limitInfo").textContent=n>=9?"Com 9 ou mais atletas a vencedora sai após 1 vitória.":"Com 9 ou mais atletas vira 1 vitória automaticamente.";
@@ -962,6 +974,9 @@ $("btnDraw").onclick=()=>{
 
 /* ---------- game ---------- */
 function target(){return S.deuce?S.cfg.target+2:S.cfg.target}
+// quantas vitórias / derrotas seguidas desfazem a dupla (Ajustes); padrão 4 e 3
+const mixWin=()=>[2,3,4].includes(S.cfg.mixWin)?S.cfg.mixWin:4;
+const mixLose=()=>[2,3,4].includes(S.cfg.mixLose)?S.cfg.mixLose:3;
 function point(side){
   if(S.ended||!canWrite)return;
   const snap=(()=>{const c=Object.assign({},S);delete c.lastSnap;return JSON.stringify(c)})();
@@ -987,9 +1002,9 @@ function finishMatch(ws){
   S.streak[W]=(S.streak[W]||0)+1;S.courtWins[W]=(S.courtWins[W]||0)+1;S.streak[L]=0;S.courtWins[L]=0;
   S.lstreak=S.lstreak||{};S.lstreak[L]=(S.lstreak[L]||0)+1;S.lstreak[W]=0;let lose3=false,courtSet=false;
   const r={winner:pName(W),loser:pName(L),score:wsc+" x "+lsc,streak:S.streak[W]};
-  if(S.streak[W]>=4){
+  if(S.streak[W]>=mixWin()){
     big4=true;
-    // desfaz só a dupla das 4 vitórias e a que perdeu para ela; a fila de fora não muda
+    // desfaz só a dupla que chegou ao limite de vitórias e a que perdeu para ela; a fila de fora não muda
     const wn=[wp.a,wp.b],ln=[lp.a,lp.b];const hadSolo=S.solo;let newSolo=null;
     let others=ln.slice();
     if(hadSolo){const k=Math.random()<.5?0:1;newSolo=ln[k];others=[ln[1-k],hadSolo]}
@@ -1003,7 +1018,7 @@ function finishMatch(ws){
     S.court=[S.queue.shift(),S.queue.shift()];
     S.court.forEach(id=>{S.courtWins[id]=0});
     resetScore();
-    notes.push(wp.a+" e "+wp.b+" chegaram a 4 vitórias seguidas e a dupla foi desfeita.");
+    notes.push(wp.a+" e "+wp.b+" chegaram a "+S.streak[W]+" vitórias seguidas e a dupla foi desfeita.");
     notes.push("Misturadas com a dupla perdedora"+(hadSolo?" e com "+hadSolo:"")+", formaram "+newIds.map(pName).join(" e ")+(newIds.every(id=>S.queue.includes(id))?", que vão para o fim da fila.":"."));
     if(newSolo)notes.push(newSolo+" fica de fora e entra com a próxima perdedora.");
     notes.push("As duplas que estavam esperando continuam na mesma ordem.");
@@ -1014,10 +1029,10 @@ function finishMatch(ws){
       const np=newPair(keep,S.solo);S.queue.push(np);
       notes.push(keep+" forma dupla com "+S.solo+" e vai para o fim da fila. "+other+" fica de fora esperando.");
       S.solo=other;
-    }else if(S.lstreak[L]>=3){
-      // 3 derrotas seguidas: a dupla é desfeita e troca de parceiro com a última dupla da fila
-      lose3=true;const ln=[lp.a,lp.b];
-      notes.push(pName(L)+" perderam 3 seguidas e a dupla foi desfeita.");
+    }else if(S.lstreak[L]>=mixLose()){
+      // derrotas seguidas no limite: a dupla é desfeita e troca de parceiro com a última dupla da fila
+      lose3=S.lstreak[L];const ln=[lp.a,lp.b];
+      notes.push(pName(L)+" perderam "+S.lstreak[L]+" seguidas e a dupla foi desfeita.");
       const X=S.queue.length?S.queue[S.queue.length-1]:null;
       if(X){
         const xn=[S.pairs[X].a,S.pairs[X].b],xName=pName(X);const m=remix(ln,xn);
@@ -1047,9 +1062,9 @@ function finishMatch(ws){
   S.lastResult0={lose3};
   S.flipped=false;
   S.evt=(S.evt||0)+1;seenEvt=S.evt;
-  const l3=!!(S.lastResult0&&S.lastResult0.lose3);delete S.lastResult0;
+  const l3=(S.lastResult0&&S.lastResult0.lose3)||0;delete S.lastResult0;
   S.lastResult=Object.assign(r,{notes,big4,lose3:l3,congrats:pick(CONGRATS),tease:pickTease(wsc,lsc,S.cfg.target)});
-  Object.assign(S.history[S.history.length-1],{c:S.lastResult.congrats,z:S.lastResult.tease,st:S.lastResult.streak,b4:big4},l3?{l3:true}:{});
+  Object.assign(S.history[S.history.length-1],{c:S.lastResult.congrats,z:S.lastResult.tease,st:S.lastResult.streak,b4:big4},l3?{l3:true,l3n:l3}:{});
   showResult(S.lastResult);
 }
 function showResult(r){
@@ -1060,7 +1075,7 @@ function showResult(r){
     $("btnShareEnd").onclick=()=>shareRanking(S);
     $("sheet").hidden=false;$("btnNext").onclick=()=>{$("sheet").hidden=true;show("vRank")};return;
   }
-  c.innerHTML=(r.big4?'<div class="alert4">4 vitórias seguidas!<br>Dupla desfeita e misturada</div>':"")+(r.lose3?'<div class="alert4 l3">3 derrotas seguidas!<br>'+esc(r.loser)+': dupla desfeita</div>':"")+
+  c.innerHTML=(r.big4?'<div class="alert4">'+(r.streak||4)+' vitórias seguidas!<br>Dupla desfeita e misturada</div>':"")+(r.lose3?'<div class="alert4 l3">'+(r.lose3===true?3:r.lose3)+' derrotas seguidas!<br>'+esc(r.loser)+': dupla desfeita</div>':"")+
     '<div class="emo" aria-hidden="true">🏆</div><span class="cong">'+esc(r.congrats)+'</span>'+
     '<div class="big" id="resTitle">'+esc(r.winner)+'</div>'+
     '<div class="score">'+esc(r.score)+(r.streak>1?' · '+r.streak+' seguidas':'')+'</div>'+
@@ -1309,7 +1324,7 @@ async function drawMatch(r,st){
   await fontsReady();
   const {cv,x}=cardBase(pTitle(st)+(r.n?" · partida "+r.n:""));
   x.textAlign="center";let y=330;
-  if(r.big4){x.fillStyle="#e8b543";rr(x,140,y,800,70,18);x.fill();x.fillStyle="#1d1303";x.font="400 34px "+BR;x.fillText("4 VITÓRIAS SEGUIDAS!",540,y+48);y+=90}
+  if(r.big4){x.fillStyle="#e8b543";rr(x,140,y,800,70,18);x.fill();x.fillStyle="#1d1303";x.font="400 34px "+BR;x.fillText((r.streak||4)+" VITÓRIAS SEGUIDAS!",540,y+48);y+=90}
   x.font="110px "+BD;x.fillStyle="#fff";x.fillText("🏆",540,y+115);y+=185;
   x.fillStyle="#d8b07a";x.font="400 40px "+BR;wrapLines(x,String(r.congrats||"").toUpperCase(),900,2).forEach(l=>{x.fillText(l,540,y+16);y+=52});y+=24;
   const wn=String(r.winner).toUpperCase();const sz=fitFont(x,wn,BR,400,84,46,940);x.font="400 "+sz+"px "+BR;x.fillStyle=goldFill(x,y+sz*.7,sz);x.fillText(wn,540,y+sz*.8);y+=sz+24;
@@ -1691,8 +1706,8 @@ function renderHist(){
   $("hzSum").innerHTML=sum.map(x=>'<span>'+esc(x)+'</span>').join("");
   const item=(x,i)=>{const [ws,ls]=x.s.split(" x ");const ch=[];
     if(x.st>1)ch.push('<span class="chip">🔥 '+x.st+' seguidas</span>');
-    if(x.b4)ch.push('<span class="chip fx">💥 4 vitórias: duplas misturadas</span>');
-    if(x.l3)ch.push('<span class="chip fx">🔄 3 derrotas: dupla desfeita</span>');
+    if(x.b4)ch.push('<span class="chip fx">💥 '+(x.st||4)+' vitórias: duplas misturadas</span>');
+    if(x.l3)ch.push('<span class="chip fx">🔄 '+(x.l3n||3)+' derrotas: dupla desfeita</span>');
     if(x.fix)ch.push('<span class="chip fx">✏️ Corrigida</span>');else if(x.ok)ch.push('<span class="chip ok">✅ Conferida</span>');
     return '<li class="hz"><div class="hzh"><b>#'+(i+1)+'</b><span>'+esc(hhmm(x.t))+'</span>'+ch.join("")+'</div>'+
       '<div class="hzrow win"><span class="nm">'+esc(x.w)+'</span><span class="pt">'+esc(ws)+'</span></div>'+
