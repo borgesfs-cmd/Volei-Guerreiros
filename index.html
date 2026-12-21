@@ -127,6 +127,8 @@ nav button[aria-current="page"]{color:var(--gold-ink);background:var(--gold-grad
 .pickbar{display:flex;align-items:center;gap:10px}
 .rolebar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.92rem}
 .rolebar .btn{width:auto;flex:none}
+.footrole{display:block;margin-bottom:8px;font-size:.9rem;font-weight:700;color:var(--ink)}
+.footrole .linkbtn{font-size:.8rem;color:var(--muted)}
 .rolebar.alert{border:2px solid var(--danger);background:var(--warnbg)}
 .rolebar.ask{flex-direction:column;align-items:stretch;gap:8px;border:3px solid var(--gold-hi);background:var(--hintbg);padding:14px}
 .rolebar.ask .askT{font:400 1.35rem var(--brand);color:var(--title);text-transform:uppercase}
@@ -398,10 +400,9 @@ td{font-weight:500}
       <div id="adminBox" hidden style="display:flex;flex-direction:column;gap:8px">
         <b>Mesários com acesso</b>
         <ul class="edlist" id="edList"></ul>
-        <span class="sub">Para entrar, a pessoa toca em “Quero ser mesário” e você aprova. O código de mesário continua valendo como alternativa.</span>
-        <label class="sub" for="aEditor">Novo código de mesário</label><input type="text" id="aEditor" autocomplete="off" inputmode="numeric">
-        <label class="sub" for="aAdmin">Novo código do administrador</label><input type="text" id="aAdmin" autocomplete="off" inputmode="numeric">
-        <button class="btn small" id="aSave">Trocar códigos</button>
+        <span class="sub">Para virar mesário, a pessoa pede pelo site e você aprova. Não existe mais código de mesário.</span>
+        <label class="sub" for="aAdmin">Novo código do administrador (o seu)</label><input type="text" id="aAdmin" autocomplete="off" inputmode="numeric">
+        <button class="btn small" id="aSave">Trocar meu código</button>
         <button class="btn ghost small" id="aKick">Tirar o acesso de todos os mesários</button>
         <span class="err" id="aMsg" role="status"></span>
       </div>
@@ -527,6 +528,7 @@ td{font-weight:500}
 </div>
 
 <footer class="copy">
+  <span class="footrole" id="footRole" hidden></span>
   <span>Vôlei dos Guerreiros</span>
   <span>© 2026 Flávio da Silva Borges. Todos os direitos reservados.</span>
 </footer>
@@ -710,7 +712,7 @@ async function refreshRole(){
   if(!uid){canWrite=false;isAdmin=false}
   else{
     try{isAdmin=(await FS.doc(GP+"admins/"+uid).get()).exists}catch(e){}
-    try{canWrite=isAdmin||(await FS.doc(GP+"editors/"+uid).get()).exists}catch(e){}
+    try{const ed=await FS.doc(GP+"editors/"+uid).get();canWrite=isAdmin||ed.exists;myEdName=ed.exists&&ed.data()?(ed.data().name||""):""}catch(e){}
   }
   lsSet("vdg_role",{canWrite,isAdmin});
   if(remote&&uid)watchMine();if(isAdmin)watchAdmin();
@@ -722,11 +724,10 @@ async function ensureUser(){
 async function enterCode(code){
   code=String(code||"").trim();if(!code)return {ok:false,msg:"Digite o código."};
   try{await ensureUser()}catch(e){return {ok:false,msg:"Sem internet. Conecte e tente de novo."}}
-  try{await FS.doc(GP+"admins/"+uid).set({pin:code,at:Date.now()});await refreshRole();return {ok:true,admin:true}}catch(e){}
-  try{await FS.doc(GP+"editors/"+uid).set(Object.assign({pin:code,at:Date.now()},myName()?{name:myName()}:{}));await refreshRole();return {ok:true,admin:false}}catch(e){
-    // este celular já estava registrado como mesário (o registro não pode ser regravado): só confere de novo
-    try{await refreshRole();if(canWrite)return {ok:true,admin:isAdmin}}catch(x){}
-    return {ok:false,msg:e&&e.code==="unavailable"?"Sem internet. Conecte e tente de novo.":"Código errado. Confira com quem organiza a pelada. Se o código foi trocado em Ajustes, vale só o novo."}}
+  // só o organizador entra com código; mesário entra pedindo e sendo aprovado
+  try{await FS.doc(GP+"admins/"+uid).set({pin:code,at:Date.now()});await refreshRole();return {ok:true,admin:true}}catch(e){
+    try{await refreshRole();if(isAdmin)return {ok:true,admin:true}}catch(x){}
+    return {ok:false,msg:e&&e.code==="unavailable"?"Sem internet. Conecte e tente de novo.":"Código errado. Este acesso é só para quem organiza. Para marcar pontos, use “Quer marcar os pontos?” e peça para ser mesário."}}
 }
 async function leaveRole(){
   try{await FS.doc(GP+"editors/"+uid).delete()}catch(e){}
@@ -744,7 +745,7 @@ async function firstSetup(adminPin,editorPin){
 }
 async function changeCodes(adminPin,editorPin){await FS.doc(GP+"private/secret").set({adminPin,editorPin})}
 // --- pedidos para ser mesário: a pessoa pede, o administrador aprova ---
-let myReq=null,reqs=[],eds=[],unsubMine=null,unsubAdm=null,askedAt=0;
+let myEdName="",myReq=null,reqs=[],eds=[],unsubMine=null,unsubAdm=null,askedAt=0;
 const myName=()=>lsGet("vdg_myname")||"";
 async function requestAccess(name){
   name=String(name||"").trim().replace(/\s+/g," ").slice(0,40);if(!name)return {ok:false,msg:"Digite seu nome."};
@@ -1658,21 +1659,31 @@ function renderRole(){
       '<span class="sub">Peça para ser mesário. O administrador aprova pelo celular dele e o placar libera aqui na hora.</span>'+
       '<div class="askF"><input type="text" id="askName" maxlength="40" autocomplete="name" placeholder="Seu nome" aria-label="Seu nome"><button class="btn" id="askGo" type="button">Pedir</button></div>'+
       '<span class="err" id="askErr" role="alert"></span>'+
-      '<div class="askL"><button class="linkbtn" id="askCode" type="button">🔑 Tenho o código</button><button class="linkbtn" id="askHide" type="button">Só vou acompanhar</button></div>';
+      '<div class="askL" style="justify-content:flex-end"><button class="linkbtn" id="askHide" type="button">Só vou acompanhar</button></div>';
     $("askName").value=myName();
     const go=async()=>{const b=$("askGo");b.disabled=true;b.textContent="Enviando…";const r=await requestAccess($("askName").value);
       if($("askGo")){$("askGo").disabled=false;$("askGo").textContent="Pedir"}
       if(!r.ok){if($("askErr"))$("askErr").textContent=r.msg;return}
       toast("⏳ Pedido enviado. Assim que o administrador aprovar, o placar libera aqui.");renderRole()};
     $("askGo").onclick=go;$("askName").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
-    $("askCode").onclick=openCode;$("askHide").onclick=()=>{lsSet("vdg_askhide",true);renderRole()}}}
+    $("askHide").onclick=()=>{lsSet("vdg_askhide",true);renderRole()}}}
   else if(isAdmin&&reqs.length){k="reqs|"+reqs.length;draw=()=>{rb.innerHTML='<span>🔔 <b>'+reqs.length+'</b> '+(reqs.length>1?"pedidos":"pedido")+' para ser mesário.</span><button class="btn small" id="btnReqs" type="button">Ver</button>';$("btnReqs").onclick=openReqs}}
-  else{k=isAdmin?"adm":"ed";draw=()=>{rb.innerHTML='<span>'+(isAdmin?"👑 Você é o administrador neste celular.":"🔑 Você é mesário neste celular: pode marcar os pontos.")+'</span>'}}
+  else{k="off"}
   rb.hidden=k==="off";
+  renderFootRole();
   if(rb.dataset.k!==k){rb.dataset.k=k;rb.className="rolebar"+(k==="ask"?" ask":"")+(k.startsWith("reqs")?" alert":"");if(draw)draw()}
   $("accessSec").hidden=!remote||!canWrite;
   $("accessInfo").textContent=isAdmin?"👑 Você é o administrador neste celular.":"🔑 Este celular é mesário: marca pontos, organiza as duplas e muda os ajustes.";
   $("adminBox").hidden=!isAdmin;if(isAdmin)renderEditors();
+}
+function renderFootRole(){
+  const f=$("footRole");if(!f)return;
+  if(!remote||groupMissing){f.hidden=true;return}
+  f.hidden=false;const k=isAdmin?"adm":canWrite?"ed|"+(myEdName||""):"spec";
+  if(f.dataset.k===k)return;f.dataset.k=k;
+  if(isAdmin)f.textContent="👑 Sou o organizador neste celular";
+  else if(canWrite)f.textContent="🔑 Sou mesário"+(myEdName?" · "+myEdName:"");
+  else{f.innerHTML='<button class="linkbtn" id="footOrg" type="button">Sou o organizador</button>';$("footOrg").onclick=openCode}
 }
 function renderEditors(){
   const ul=$("edList");if(!ul)return;
@@ -1689,9 +1700,9 @@ function openRequest(){
     '<span class="sub">O administrador recebe seu pedido no celular dele. Quando aprovar, este celular já marca os pontos. Sem código.</span>'+
     '<input type="text" id="reqName" maxlength="40" autocomplete="name" placeholder="Seu nome" aria-label="Seu nome">'+
     '<span class="err" id="reqErr" role="alert"></span><button class="btn" id="reqGo" type="button">Enviar pedido</button>'+
-    '<button class="btn ghost small" id="reqCode" type="button">🔑 Tenho o código de mesário</button><button class="btn ghost" id="reqX" type="button">Cancelar</button>';
+    '<button class="btn ghost" id="reqX" type="button">Cancelar</button>';
   $("reqName").value=myName();$("sheet").hidden=false;try{$("reqName").focus()}catch(e){}
-  $("reqX").onclick=()=>{$("sheet").hidden=true};$("reqCode").onclick=openCode;
+  $("reqX").onclick=()=>{$("sheet").hidden=true};
   $("reqName").addEventListener("keydown",e=>{if(e.key==="Enter")$("reqGo").click()});
   $("reqGo").onclick=async()=>{const b=$("reqGo");b.disabled=true;b.textContent="Enviando…";const r=await requestAccess($("reqName").value);b.disabled=false;b.textContent="Enviar pedido";
     if(!r.ok){$("reqErr").textContent=r.msg;return}
@@ -1720,9 +1731,9 @@ function renderReqs(){
 }
 function openCode(){
   const c=$("resCard");
-  c.innerHTML='<div class="emo" aria-hidden="true">🔑</div><div class="big" id="resTitle" style="font-size:1.5rem">Entrar como mesário</div>'+
-    '<span class="sub">Digite o código que o organizador passou. Este celular passa a marcar pontos e organizar as duplas.</span>'+
-    '<input type="text" id="codeIn" autocomplete="off" inputmode="numeric" placeholder="Código">'+
+  c.innerHTML='<div class="emo" aria-hidden="true">👑</div><div class="big" id="resTitle" style="font-size:1.5rem">Sou o organizador</div>'+
+    '<span class="sub">Digite o código de administrador. Só para quem organiza a pelada.</span>'+
+    '<input type="text" id="codeIn" autocomplete="off" inputmode="numeric" placeholder="Código de administrador">'+
     '<span class="err" id="codeErr" role="alert"></span><button class="btn" id="codeGo">Entrar</button><button class="btn ghost" id="codeX">Cancelar</button>';
   $("sheet").hidden=false;$("codeIn").focus();
   $("codeIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("codeGo").click()});
@@ -1739,16 +1750,17 @@ function openCode(){
 }
 $("btnLeave").onclick=async()=>{await leaveRole();show(curId?"vGame":"vWait")};
 $("aSave").onclick=async()=>{
-  const e=$("aEditor").value.trim(),a=$("aAdmin").value.trim();
-  if(e.length<4||a.length<4){$("aMsg").textContent="Os dois códigos precisam ter pelo menos 4 caracteres.";return}
-  if(e===a){$("aMsg").textContent="Os códigos precisam ser diferentes.";return}
-  try{await changeCodes(a,e);$("aMsg").textContent="Códigos trocados. Quem já é mesário continua até você tirar o acesso.";$("aEditor").value="";$("aAdmin").value=""}catch(x){$("aMsg").textContent="Não deu para trocar agora. Confira a internet."}
+  const a=$("aAdmin").value.trim();
+  if(a.length<4){$("aMsg").textContent="O código precisa ter pelo menos 4 caracteres.";return}
+  // o banco ainda guarda um código de mesário; vira um valor aleatório que ninguém conhece
+  let e="";do{e="x"+Math.random().toString(36).slice(2,12)}while(e===a);
+  try{await changeCodes(a,e);$("aMsg").textContent="Código do administrador trocado. Guarde bem: é com ele que você entra em outro celular.";$("aAdmin").value=""}catch(x){$("aMsg").textContent="Não deu para trocar agora. Confira a internet."}
 };
 let kickArm=false;
 $("aKick").onclick=async()=>{
   if(!kickArm){kickArm=true;$("aKick").textContent="Toque de novo para tirar o acesso de todos";setTimeout(()=>{kickArm=false;$("aKick").textContent="Tirar o acesso de todos os mesários"},4000);return}
   kickArm=false;$("aKick").textContent="Tirar o acesso de todos os mesários";
-  try{const n=await removeAllEditors();$("aMsg").textContent=n+" mesário(s) perderam o acesso. Passe o código novo para quem continua."}catch(x){$("aMsg").textContent="Não deu agora. Confira a internet."}
+  try{const n=await removeAllEditors();$("aMsg").textContent=n+" mesário(s) perderam o acesso. Para voltar, eles pedem de novo e você aprova."}catch(x){$("aMsg").textContent="Não deu agora. Confira a internet."}
 };
 $("fGo").onclick=async()=>{
   const a=$("fAdmin").value.trim(),e=$("fEditor").value.trim();
