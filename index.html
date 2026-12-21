@@ -128,6 +128,13 @@ nav button[aria-current="page"]{color:var(--gold-ink);background:var(--gold-grad
 .rolebar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.92rem}
 .rolebar .btn{width:auto;flex:none}
 .rolebar.alert{border:2px solid var(--danger);background:var(--warnbg)}
+.rolebar.ask{flex-direction:column;align-items:stretch;gap:8px;border:3px solid var(--gold-hi);background:var(--hintbg);padding:14px}
+.rolebar.ask .askT{font:400 1.35rem var(--brand);color:var(--title);text-transform:uppercase}
+.askF{display:grid;grid-template-columns:1fr auto;gap:8px}
+.askF input{font-size:1.05rem;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);min-width:0}
+.askF .btn{width:auto;padding-left:22px;padding-right:22px}
+.askL{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.linkbtn{background:none;border:0;padding:4px 0;font:600 .9rem var(--body);color:var(--gold);text-decoration:underline;cursor:pointer}
 .edlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .edlist li{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--surface)}
 .edlist li .btn{width:auto;flex:none}
@@ -1640,12 +1647,29 @@ uiLabel();
 
 /* ---------- acesso (tela) ---------- */
 function renderRole(){
-  const rb=$("roleBar");rb.classList.remove("alert");
-  if(!remote||groupMissing){rb.hidden=true}
-  else if(!canWrite&&myReq){rb.hidden=false;rb.innerHTML='<span>⏳ Pedido enviado como <b></b>. Aguardando o administrador aprovar.</span><button class="btn ghost small" id="btnCancelReq" type="button">Cancelar</button>';rb.querySelector("b").textContent=myReq.name||"";$("btnCancelReq").onclick=cancelRequest}
-  else if(!canWrite){rb.hidden=false;rb.innerHTML='<span>👀 Você está acompanhando ao vivo.</span><button class="btn small" id="btnIAm" type="button">🙋 Quero ser mesário</button>';$("btnIAm").onclick=openRequest}
-  else if(isAdmin&&reqs.length){rb.hidden=false;rb.classList.add("alert");rb.innerHTML='<span>🔔 <b>'+reqs.length+'</b> '+(reqs.length>1?"pedidos":"pedido")+' para ser mesário.</span><button class="btn small" id="btnReqs" type="button">Ver</button>';$("btnReqs").onclick=openReqs}
-  else{rb.hidden=false;rb.innerHTML='<span>'+(isAdmin?"👑 Você é o administrador neste celular.":"🔑 Você é mesário neste celular: pode marcar os pontos.")+'</span>'}
+  const rb=$("roleBar");
+  // só redesenha quando o estado muda (o placar ao vivo redesenha a tela o tempo todo e apagaria o nome sendo digitado)
+  let k,draw;
+  if(!remote||groupMissing){k="off"}
+  else if(!canWrite&&myReq){k="wait|"+(myReq.name||"");draw=()=>{rb.innerHTML='<span>⏳ Pedido enviado como <b></b>. Aguardando o administrador aprovar.</span><button class="btn ghost small" id="btnCancelReq" type="button">Cancelar</button>';rb.querySelector("b").textContent=myReq.name||"";$("btnCancelReq").onclick=cancelRequest}}
+  else if(!canWrite&&lsGet("vdg_askhide")){k="mini";draw=()=>{rb.innerHTML='<span>👀 Você está acompanhando ao vivo.</span><button class="btn small" id="btnIAm" type="button">🙋 Quero ser mesário</button>';$("btnIAm").onclick=()=>{lsSet("vdg_askhide",false);renderRole();try{$("askName").focus()}catch(e){}}}}
+  else if(!canWrite){k="ask";draw=()=>{
+    rb.innerHTML='<div class="askT">🙋 Quer marcar os pontos?</div>'+
+      '<span class="sub">Peça para ser mesário. O administrador aprova pelo celular dele e o placar libera aqui na hora.</span>'+
+      '<div class="askF"><input type="text" id="askName" maxlength="40" autocomplete="name" placeholder="Seu nome" aria-label="Seu nome"><button class="btn" id="askGo" type="button">Pedir</button></div>'+
+      '<span class="err" id="askErr" role="alert"></span>'+
+      '<div class="askL"><button class="linkbtn" id="askCode" type="button">🔑 Tenho o código</button><button class="linkbtn" id="askHide" type="button">Só vou acompanhar</button></div>';
+    $("askName").value=myName();
+    const go=async()=>{const b=$("askGo");b.disabled=true;b.textContent="Enviando…";const r=await requestAccess($("askName").value);
+      if($("askGo")){$("askGo").disabled=false;$("askGo").textContent="Pedir"}
+      if(!r.ok){if($("askErr"))$("askErr").textContent=r.msg;return}
+      toast("⏳ Pedido enviado. Assim que o administrador aprovar, o placar libera aqui.");renderRole()};
+    $("askGo").onclick=go;$("askName").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+    $("askCode").onclick=openCode;$("askHide").onclick=()=>{lsSet("vdg_askhide",true);renderRole()}}}
+  else if(isAdmin&&reqs.length){k="reqs|"+reqs.length;draw=()=>{rb.innerHTML='<span>🔔 <b>'+reqs.length+'</b> '+(reqs.length>1?"pedidos":"pedido")+' para ser mesário.</span><button class="btn small" id="btnReqs" type="button">Ver</button>';$("btnReqs").onclick=openReqs}}
+  else{k=isAdmin?"adm":"ed";draw=()=>{rb.innerHTML='<span>'+(isAdmin?"👑 Você é o administrador neste celular.":"🔑 Você é mesário neste celular: pode marcar os pontos.")+'</span>'}}
+  rb.hidden=k==="off";
+  if(rb.dataset.k!==k){rb.dataset.k=k;rb.className="rolebar"+(k==="ask"?" ask":"")+(k.startsWith("reqs")?" alert":"");if(draw)draw()}
   $("accessSec").hidden=!remote||!canWrite;
   $("accessInfo").textContent=isAdmin?"👑 Você é o administrador neste celular.":"🔑 Este celular é mesário: marca pontos, organiza as duplas e muda os ajustes.";
   $("adminBox").hidden=!isAdmin;if(isAdmin)renderEditors();
