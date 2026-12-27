@@ -310,6 +310,7 @@ nav button{font-size:.76rem;color:var(--muted)}
 .roster li.solo .badge{display:inline-block;padding:4px 14px;border-radius:999px;background:var(--solobg);color:var(--soloink);-webkit-text-fill-color:var(--soloink);font:800 .95rem var(--display);letter-spacing:.08em;text-transform:uppercase}
 .roster li.solo .who{font-weight:800;font-size:1.25rem;color:var(--ink);-webkit-text-fill-color:var(--ink)}
 .roster li.solo .hint{font-size:.88rem;color:var(--muted)}
+.roster li.rei-next{background:var(--nextbg)}.roster li.rei-next .who{color:var(--nextink);font-weight:700}.roster li.rei-next .pos{color:var(--nextpos)!important}.roster li.rei-next .tag{background:var(--gold-hi);color:var(--gold-ink)}
 .roster .who{font-weight:600}
 .roster li{grid-template-columns:122px 1fr auto}
 .roster .pos{font-size:.95rem}
@@ -380,6 +381,11 @@ td{font-weight:500}
       <span class="sub" id="countInfo"></span>
     </section>
     <section>
+      <h2>Modo de jogo</h2>
+      <div class="seg" id="segMode"></div>
+      <span class="sub" id="modeInfo"></span>
+    </section>
+    <section>
       <h2>Partida até</h2>
       <div class="seg" id="segTarget"></div>
     </section>
@@ -393,12 +399,12 @@ td{font-weight:500}
       <div class="seg" id="segLimit"></div>
       <span class="sub" id="limitInfo"></span>
     </section>
-    <section>
+    <section id="secMixWin">
       <h2>Vitórias seguidas para mudar as duplas</h2>
       <div class="seg" id="segMixWin"></div>
       <span class="sub">A dupla que vencer esse número de partidas seguidas é desfeita e misturada com a que perdeu para ela.</span>
     </section>
-    <section>
+    <section id="secMixLose">
       <h2>Derrotas seguidas para mudar as duplas</h2>
       <div class="seg" id="segMixLose"></div>
       <span class="sub">A dupla que perder esse número de partidas seguidas troca de parceiro com a última dupla da fila. Com número ímpar de atletas não precisa: a perdedora já se desfaz a cada derrota.</span>
@@ -595,7 +601,7 @@ let FS=null, AUTH=null, uid=null, groupMissing=false;
 const GROUP=(window.VDG_GROUP||"guerreiros");
 const GP="groups/"+GROUP+"/";
 function fresh(){return{phase:"setup",date:null,label:"",rev:0,evt:0,lastResult:null,cfg:{target:15,mult:6,limit:2},athletes:[],pairs:{},nextId:1,court:[],queue:[],solo:null,
-  score:[0,0],undo:[],deuce:false,flipped:false,switchPending:false,courtWins:{},streak:{},lstreak:{},stats:{},pairStats:{},history:[],ended:false,lastSnap:null,bench:[]}}
+  score:[0,0],undo:[],deuce:false,flipped:false,switchPending:false,courtWins:{},streak:{},lstreak:{},kWins:{},stats:{},pairStats:{},history:[],ended:false,lastSnap:null,bench:[]}}
 const slug=t=>(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40)||"quadra";
 const pid=(date,label)=>date+"_"+slug(label);
 const pTitle=st=>(st.label||"Pelada")+" · "+fmtDate(st.date);
@@ -943,6 +949,9 @@ function renderSetup(){
   seg($("segTarget"),[[12,"12"],[15,"15"],[21,"21"]],()=>S.cfg.target,v=>S.cfg.target=v);
   seg($("segCourt"),[[0,"Desligada"],[5,"5"],[6,"6"],[7,"7"]],()=>S.cfg.mult,v=>S.cfg.mult=v);
   seg($("segLimit"),[[2,"2"],[3,"3"]],()=>S.cfg.limit,v=>S.cfg.limit=v);
+  seg($("segMode"),[["rot","Rotativo"],["fixa","Dupla fixa"],["rei","Rei da praia"]],()=>gameMode(),v=>{S.cfg.mode=v;if(v!=="rei")regroupNormal()});
+  $("modeInfo").textContent=MODE_INFO[gameMode()];
+  $("secMixWin").hidden=$("secMixLose").hidden=gameMode()!=="rot";
   seg($("segMixWin"),[[2,"2"],[3,"3"],[4,"4"]],()=>mixWin(),v=>S.cfg.mixWin=v);
   seg($("segMixLose"),[[2,"2"],[3,"3"],[4,"4"]],()=>mixLose(),v=>S.cfg.mixLose=v);
   const n=parseNames().length;
@@ -974,6 +983,13 @@ $("btnDraw").onclick=()=>{
 
 /* ---------- game ---------- */
 function target(){return S.deuce?S.cfg.target+2:S.cfg.target}
+// modo de jogo: rot (rotativo, o de sempre), fixa (duplas não mudam), rei (rei da praia: fila de atletas)
+const gameMode=()=>["rot","fixa","rei"].includes(S.cfg.mode)?S.cfg.mode:"rot";
+const MODE_INFO={rot:"Duplas sorteadas que mudam com o tempo: sozinho entra com a perdedora e as duplas se misturam pelas vitórias e derrotas seguidas abaixo.",
+  fixa:"As duplas não mudam sozinhas. A vencedora fica (ou sai depois do limite), a perdedora vai para o fim da fila. Com número ímpar, quem sobra espera alguém chegar. Para mudar, use Organizar duplas.",
+  rei:"Todo mundo joga com todo mundo. A fila é de atletas: a dupla que vence se separa e cada vencedor joga com um dos próximos da fila, sem repetir parceiro sempre que der. Os perdedores vão para o fim da fila."};
+// voltar do rei da praia: a fila já está em grupos de dois, que viram duplas
+function regroupNormal(){}
 // quantas vitórias / derrotas seguidas desfazem a dupla (Ajustes); padrão 4 e 3
 const mixWin=()=>[2,3,4].includes(S.cfg.mixWin)?S.cfg.mixWin:4;
 const mixLose=()=>[2,3,4].includes(S.cfg.mixLose)?S.cfg.mixLose:3;
@@ -1002,7 +1018,9 @@ function finishMatch(ws){
   S.streak[W]=(S.streak[W]||0)+1;S.courtWins[W]=(S.courtWins[W]||0)+1;S.streak[L]=0;S.courtWins[L]=0;
   S.lstreak=S.lstreak||{};S.lstreak[L]=(S.lstreak[L]||0)+1;S.lstreak[W]=0;let lose3=false,courtSet=false;
   const r={winner:pName(W),loser:pName(L),score:wsc+" x "+lsc,streak:S.streak[W]};
-  if(S.streak[W]>=mixWin()){
+  const md=gameMode();
+  if(md==="rei"){reiRotate(wp,lp,W,L,notes);r.streak=1}
+  else if(md==="rot"&&S.streak[W]>=mixWin()){
     big4=true;
     // desfaz só a dupla que chegou ao limite de vitórias e a que perdeu para ela; a fila de fora não muda
     const wn=[wp.a,wp.b],ln=[lp.a,lp.b];const hadSolo=S.solo;let newSolo=null;
@@ -1023,13 +1041,13 @@ function finishMatch(ws){
     if(newSolo)notes.push(newSolo+" fica de fora e entra com a próxima perdedora.");
     notes.push("As duplas que estavam esperando continuam na mesma ordem.");
   }else{
-    if(S.solo){
+    if(S.solo&&md==="rot"){
       const keep=Math.random()<.5?lp.a:lp.b, other=keep===lp.a?lp.b:lp.a;
       delete S.pairs[L];
       const np=newPair(keep,S.solo);S.queue.push(np);
       notes.push(keep+" forma dupla com "+S.solo+" e vai para o fim da fila. "+other+" fica de fora esperando.");
       S.solo=other;
-    }else if(S.lstreak[L]>=mixLose()){
+    }else if(md==="rot"&&S.lstreak[L]>=mixLose()){
       // derrotas seguidas no limite: a dupla é desfeita e troca de parceiro com a última dupla da fila
       lose3=S.lstreak[L];const ln=[lp.a,lp.b];
       notes.push(pName(L)+" perderam "+S.lstreak[L]+" seguidas e a dupla foi desfeita.");
@@ -1066,6 +1084,44 @@ function finishMatch(ws){
   S.lastResult=Object.assign(r,{notes,big4,lose3:l3,congrats:pick(CONGRATS),tease:pickTease(wsc,lsc,S.cfg.target)});
   Object.assign(S.history[S.history.length-1],{c:S.lastResult.congrats,z:S.lastResult.tease,st:S.lastResult.streak,b4:big4},l3?{l3:true,l3n:l3}:{});
   showResult(S.lastResult);
+}
+// rei da praia: vencedores se separam e cada um joga com um dos próximos da fila; perdedores vão para o fim
+function reiRotate(wp,lp,W,L,notes){
+  const lim=effLimit();S.kWins=S.kWins||{};
+  const winners=[wp.a,wp.b],losers=[lp.a,lp.b];
+  winners.forEach(n=>S.kWins[n]=(S.kWins[n]||0)+1);losers.forEach(n=>S.kWins[n]=0);
+  // fila de atletas: os grupos de dois da fila, em ordem, depois quem estava sozinho, depois os perdedores
+  const line=[];S.queue.forEach(id=>{line.push(S.pairs[id].a,S.pairs[id].b);delete S.pairs[id]});
+  if(S.solo)line.push(S.solo);
+  delete S.pairs[W];delete S.pairs[L];
+  line.push(...shuffle(losers));
+  let stay=winners.filter(n=>S.kWins[n]<lim),out=winners.filter(n=>S.kWins[n]>=lim);
+  if(out.length&&line.length<4-stay.length){stay=winners.slice();out=[]} // sem gente para entrar: continua
+  const ent=line.splice(0,4-stay.length);
+  out.forEach(n=>{S.kWins[n]=0});line.push(...out);
+  const [p1,p2]=bestSplit(stay,ent);
+  S.court=[newPair(p1[0],p1[1]),newPair(p2[0],p2[1])];
+  S.queue=[];for(let i=0;i+1<line.length;i+=2)S.queue.push(newPair(line[i],line[i+1]));
+  S.solo=line.length%2?line[line.length-1]:null;
+  S.court.forEach(id=>{S.courtWins[id]=0;S.streak[id]=0;if(S.lstreak)S.lstreak[id]=0});
+  resetScore();
+  if(stay.length===2)notes.push(winners.join(" e ")+" venceram e se separam.");
+  out.forEach(n=>notes.push(n+" completou "+lim+(lim>1?" vitórias seguidas":" vitória")+" e vai para o fim da fila."));
+  notes.push(losers.join(" e ")+" vão para o fim da fila.");
+  notes.push("Próxima partida: "+pName(S.court[0])+" x "+pName(S.court[1])+".");
+  stay.forEach(n=>{if(S.kWins[n]>1)notes.push(n+" está com "+S.kWins[n]+" vitórias seguidas.")});
+}
+// forma as duas duplas da partida com quem fica e quem entra, repetindo o mínimo de parceiros
+function bestSplit(stay,ent){
+  const all=[...stay,...ent];const past=pastPartners();const k=(a,b)=>[canon(a),canon(b)].sort().join("|");
+  let opts=[[[all[0],all[1]],[all[2],all[3]]],[[all[0],all[2]],[all[1],all[3]]],[[all[0],all[3]],[all[1],all[2]]]];
+  if(stay.length===2)opts=opts.filter(o=>!o.some(p=>p.includes(stay[0])&&p.includes(stay[1]))); // vencedores sempre se separam
+  opts=shuffle(opts);
+  const cost=o=>o.filter(p=>past.has(k(p[0],p[1]))).length;
+  opts.sort((x,y)=>cost(x)-cost(y));
+  const best=opts[0];
+  // a dupla com quem ficou em quadra aparece primeiro
+  return stay.length&&!best[0].some(n=>stay.includes(n))?[best[1],best[0]]:best;
 }
 function showResult(r){
   const c=$("resCard");
@@ -1138,9 +1194,16 @@ function renderGame(){
   $("deuce").textContent=S.deuce?"Empate no fim: quem chegar a "+target()+" vence":"";
   $("switchBanner").hidden=!S.switchPending;
   $("switchBanner").textContent="Trocar de quadra! ("+(S.score[0]+S.score[1])+" pontos)"+(canWrite?" · toque para confirmar":"");
-  let h=S.queue.map((id,i)=>'<li><span class="pos">'+(POS[i]||(i+1)+"ª da fila")+'</span><span class="who">'+esc(pName(id))+'</span>'+
-    ((S.streak[id]||0)?'<span class="tag">'+S.streak[id]+' seguidas</span>':'<span></span>')+'</li>').join("");
-  if(S.solo)h+='<li class="solo"><span class="badge">🙋 Sozinho</span><span class="who">'+esc(S.solo)+'</span><span class="hint">Entra com quem perder a próxima partida</span></li>';
+  let h;
+  if(gameMode()==="rei"){
+    // rei da praia: fila de atletas, um por um
+    const line=[];S.queue.forEach(id=>line.push(S.pairs[id].a,S.pairs[id].b));if(S.solo)line.push(S.solo);
+    h=line.map((n,i)=>'<li class="'+(i<2?"rei-next":"")+'"><span class="pos">'+(i+1)+'º</span><span class="who">'+esc(n)+'</span>'+(i<2?'<span class="tag">entra na próxima</span>':'<span></span>')+'</li>').join("");
+  }else{
+    h=S.queue.map((id,i)=>'<li><span class="pos">'+(POS[i]||(i+1)+"ª da fila")+'</span><span class="who">'+esc(pName(id))+'</span>'+
+      ((S.streak[id]||0)?'<span class="tag">'+(S.streak[id]===1?"1 vitória":S.streak[id]+' seguidas')+'</span>':'<span></span>')+'</li>').join("");
+    if(S.solo)h+='<li class="solo"><span class="badge">🙋 '+(gameMode()==="fixa"?"Esperando parceiro":"Sozinho")+'</span><span class="who">'+esc(S.solo)+'</span><span class="hint">'+(gameMode()==="fixa"?"Dupla fixa: entra quando chegar alguém para formar dupla (ou pelo Organizar duplas)":"Entra com quem perder a próxima partida")+'</span></li>';
+  }
   $("queue").innerHTML=h||'<li><span class="pos">—</span><span class="who sub">Ninguém na fila. As mesmas duplas seguem jogando.</span><span></span></li>';
 }
 
@@ -1201,8 +1264,8 @@ function orgToBench(s){
 }
 function orgFromBench(n){ // entra no rodízio pelo fim: respeita quem já estava esperando
   setBench(benchList().filter(x=>canon(x)!==canon(n)));
-  if(S.solo){const id=newPair(S.solo,n);S.queue.push(id);const m=n+" forma dupla com "+S.solo+" no fim da fila.";S.solo=null;syncAthletes();return m}
-  S.solo=n;syncAthletes();return n+" está esperando parceiro e entra com a próxima dupla perdedora.";
+  if(S.solo){const id=newPair(S.solo,n);S.queue.push(id);const m=gameMode()==="rei"?n+" entrou no fim da fila.":n+" forma dupla com "+S.solo+" no fim da fila.";S.solo=null;syncAthletes();return m}
+  S.solo=n;syncAthletes();return n+(gameMode()==="fixa"?" está esperando parceiro: a dupla fixa se forma quando chegar mais alguém.":gameMode()==="rei"?" entrou no fim da fila.":" está esperando parceiro e entra com a próxima dupla perdedora.");
 }
 function orgAdd(raw){
   const n=resolveName(raw);if(!n)return "Digite o nome de quem chegou.";
@@ -1889,7 +1952,7 @@ function renderAll(){
   navBtns.forEach(b=>{b.hidden=(!canWrite&&(b.dataset.v==="vEdit"||b.dataset.v==="vSetup"))||(!isAdmin&&b.dataset.v==="vUso");b.setAttribute("aria-current",b.dataset.v===view?"page":"false")});
   $("tabs").style.gridTemplateColumns="repeat("+navBtns.filter(b=>!b.hidden).length+",1fr)";
   $("tabs").hidden=groupMissing||(canWrite?!live:false);
-  $("hdrInfo").textContent=live?pTitle(S)+" · "+S.athletes.length+" atletas · sai com "+effLimit():(remote?"Pelada online":"");
+  $("hdrInfo").textContent=live?pTitle(S)+" · "+S.athletes.length+" atletas · "+({rot:"",fixa:"dupla fixa · ",rei:"rei da praia · "}[gameMode()])+"sai com "+effLimit():(remote?"Pelada online":"");
   renderRole();
   renderPicker();renderWait();renderSetup();renderGame();renderEdit();renderRank();if(view==="vUso")renderUso();if(view==="vHist")renderHist();
   $("btnUsoSetup").hidden=!isAdmin||!usoIds(9999).length||S.phase!=="setup";
