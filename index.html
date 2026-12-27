@@ -552,7 +552,7 @@ td{font-weight:500}
 
 <footer class="copy">
   <span class="footrole" id="footRole" hidden></span>
-  <span>Vôlei dos Guerreiros</span>
+  <span>Vôlei dos Guerreiros · versão 27/12/2026</span>
   <span>© 2026 Flávio da Silva Borges. Todos os direitos reservados.</span>
 </footer>
 
@@ -1969,7 +1969,12 @@ let v0="vSetup";try{v0=localStorage.getItem("vdg_view")||v0}catch(e){}
 show(S.phase==="setup"?"vSetup":v0);
 tryHash();
 connect();
-if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+// procura versão nova ao abrir e recarrega sozinho quando ela chega (só se já havia uma versão antiga controlando a página)
+if("serviceWorker" in navigator)window.addEventListener("load",()=>{
+  const had=!!navigator.serviceWorker.controller;let done=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!done){done=true;location.reload()}});
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
+});
 </script>
 
 </body>
