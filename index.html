@@ -153,6 +153,10 @@ nav button[aria-current="page"]{color:var(--gold-ink);background:var(--gold-grad
 #gBody tr{cursor:pointer}#gBody td:first-child{font-weight:800;color:var(--gold)}
 #gBody tr.me td{background:var(--hintbg)}
 .chart{width:100%;height:auto;display:block}
+.arqm{display:flex;flex-direction:column;gap:8px}
+.arqm h3{margin:0;font:800 .95rem var(--body);color:var(--gold)}
+.arqi{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;text-align:left;width:100%;border:2px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:10px 12px;cursor:pointer;font:inherit}
+.arqi b{font-weight:800}.arqi .sub{grid-column:1}.arqi .go{grid-row:1/3;grid-column:2;font-weight:800;color:var(--gold)}
 .chart .lg{font:600 11px var(--body);fill:var(--muted)}
 .chart .ax{font:600 10px var(--body);fill:var(--muted)}
 :root{--cw:#0E6B47;--cl:#B42318}
@@ -490,6 +494,7 @@ html:not([data-ui="noite"]) .roast .k{color:#A82C08}
     <div class="crown"><span class="k">Ao vivo</span><span class="v" id="waitTitle">Aguardando a pelada</span><span class="sub" id="waitSub">Quando o organizador sortear as duplas, o placar aparece aqui sozinho.</span></div>
     <div id="waitList" style="display:flex;flex-direction:column;gap:8px"></div>
     <button class="btn" id="btnCreateW" type="button" hidden>🏐 Abrir pelada nova</button>
+    <button class="btn ghost" id="btnArqW" type="button" hidden>📂 Peladas anteriores</button>
     <span class="sub" id="createWSub" hidden style="text-align:center">Quem abre vira o organizador da pelada.</span>
   </div>
 
@@ -616,7 +621,15 @@ html:not([data-ui="noite"]) .roast .k{color:#A82C08}
     <div class="gkpis" id="gKpis"></div>
     <span class="sub" id="gRule">Ordem: vitórias no ano; empate por saldo de pontos e depois por frequência. Toque num atleta para ver o painel dele.</span>
     <div class="tbl"><table><thead><tr><th>#</th><th>Atleta</th><th>V</th><th>Saldo</th><th>Peladas</th><th>%</th></tr></thead><tbody id="gBody"></tbody></table></div>
+    <button class="btn ghost small" id="gArq" type="button">📂 Peladas anteriores</button>
     <button class="btn ghost small" id="gReload" type="button">↻ Atualizar</button>
+  </div>
+
+  <!-- PELADAS ANTERIORES -->
+  <div id="vArquivo" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="pname"><span class="k">Arquivo</span><span class="v">Peladas anteriores</span><span class="sub" id="arqSub"></span></div>
+    <div class="ychips" id="arqYears"></div>
+    <div id="arqList" style="display:flex;flex-direction:column;gap:14px"></div>
   </div>
 
   <!-- PAINEL DO ATLETA -->
@@ -890,9 +903,26 @@ function follow(id){
   $("sheet").hidden=true;saveLocal();watchingId=null;watchPelada(id);setTimeout(checkLong,900);
   show(S.phase==="setup"?"vSetup":(view==="vRank"?"vRank":"vGame"));
 }
-function activeIds(){return Object.keys(peladas).filter(id=>peladas[id].phase!=="setup"&&!peladas[id].ended&&peladas[id].date>=dayOffset(-1))}
+function activeIds(){return Object.keys(peladas).filter(id=>peladas[id].phase!=="setup"&&!isClosed(peladas[id])&&peladas[id].date>=dayOffset(-1))}
 // última movimentação da pelada (início ou última partida)
 function lastAct(p){const h=p.history||[];return Math.max(p.startedAt||0,h.length?(h[h.length-1].t||0):0)}
+// pelada de dia anterior, sem partida há mais de 12 horas: conta como encerrada
+function isStale(p){return !!p&&!p.ended&&p.phase!=="setup"&&!!p.date&&p.date<today()&&Date.now()-lastAct(p)>12*3600e3}
+const isClosed=p=>!!p&&(p.ended||isStale(p));
+// o administrador (ou mesário geral) grava "encerrada" nas peladas antigas que ficaram abertas
+let staleBusy=false;
+async function closeStale(){
+  if(!remote||staleBusy||!(isAdmin||globalEd))return;
+  const ids=Object.keys(peladas).filter(id=>isStale(peladas[id]));if(!ids.length)return;
+  staleBusy=true;
+  try{for(const id of ids){const ref=DB.doc("peladas/"+id);
+    try{await FS.runTransaction(async tx=>{const sn=await tx.get(ref);if(!sn.exists)return;const d=sn.data();const st=JSON.parse(d.json);
+      if(st.ended||!isStale(st))return;st.ended=true;st.autoEnded=Date.now();st.rev=(d.rev||0)+1;
+      tx.set(ref,Object.assign({},d,{ended:true,rev:st.rev,json:JSON.stringify(st)}))});
+      if(peladas[id]){peladas[id].ended=true;peladas[id].autoEnded=Date.now()}}catch(e){}}}
+  finally{staleBusy=false}
+  renderAll();
+}
 function autoFollow(){
   if(pendingHash||curId||preparing)return;
   if(canWrite&&S.phase==="setup"&&(parseNames().length&&$("names").dataset.touched))return;
@@ -1060,7 +1090,7 @@ async function connect(){
         if(d.id===curId)return;
         if(!loc||(st.rev||0)>(loc.rev||0))peladas[d.id]=Object.assign(fresh(),st)}catch(e){}
     });
-    if(!tryHash())autoFollow();renderAll();
+    if(!tryHash())autoFollow();renderAll();closeStale();
   },()=>{});
   show(view);
 }
@@ -1757,24 +1787,27 @@ function renderRank(){
 }
 function sortedIds(){return Object.keys(peladas).filter(id=>peladas[id].phase!=="setup").sort((a,b)=>{const A=peladas[a],B=peladas[b];return (B.date||"").localeCompare(A.date||"")||(A.ended-B.ended)||(A.label||"").localeCompare(B.label||"")})}
 function renderPicker(){
-  const ids=sortedIds();
-  const show2=ids.length>=2||(ids.length>=1&&!curId)||((canWrite||remote)&&ids.length>=1);
+  // a lista mostra só as peladas abertas (e a que está na tela); as encerradas ficam em "Peladas anteriores"
+  const all=sortedIds();const ids=all.filter(id=>!isClosed(peladas[id])||id===curId);const hasOld=all.some(id=>isClosed(peladas[id]));
+  const show2=ids.length>=1||!curId||hasOld;
   $("pickBar").hidden=!show2;if(!show2)return;
-  let h=(!curId?'<option value="" selected>'+(preparing?"Nova pelada (em preparo)":"Escolha uma pelada")+'</option>':"");
-  h+=ids.map(id=>{const p=peladas[id];return '<option value="'+esc(id)+'"'+(id===curId?" selected":"")+'>'+esc(pTitle(p))+(p.ended?" · encerrada":"")+'</option>'}).join("");
+  let h=(!curId?'<option value="" selected>'+(preparing?"Nova pelada (em preparo)":(ids.length?"Escolha uma pelada":"Nenhuma pelada aberta agora"))+'</option>':"");
+  h+=ids.map(id=>{const p=peladas[id];return '<option value="'+esc(id)+'"'+(id===curId?" selected":"")+'>'+esc(pTitle(p))+(isClosed(p)?" · encerrada":"")+'</option>'}).join("");
   if(canWrite||remote)h+='<option value="__new">+ Abrir pelada nova</option>';
+  h+='<option value="__arq">📂 Peladas anteriores</option>';
   $("pSel").innerHTML=h;
 }
 $("btnShareRank").onclick=()=>shareRanking(S);
-$("pSel").onchange=()=>{const v=$("pSel").value;if(v==="__new"){if(remote&&!isAdmin&&!globalEd)openCreate();else newPelada()}else if(v)follow(v);renderPicker()};
-$("btnCreateW").onclick=openCreate;$("btnCreateG").onclick=openCreate;
+$("pSel").onchange=()=>{const v=$("pSel").value;if(v==="__new"){if(remote&&!isAdmin&&!globalEd)openCreate();else newPelada()}else if(v==="__arq")show("vArquivo");else if(v)follow(v);renderPicker()};
+$("btnCreateW").onclick=openCreate;$("btnArqW").onclick=()=>show("vArquivo");$("btnCreateG").onclick=openCreate;
 function renderWait(){
   const cw=remote&&!groupMissing&&!isAdmin&&!globalEd;$("btnCreateW").hidden=!cw;$("createWSub").hidden=!cw;
-  const ids=sortedIds();const act=ids.filter(id=>!peladas[id].ended);
-  $("waitTitle").textContent=ids.length?"Escolha a pelada":"Aguardando a pelada";
-  $("waitSub").textContent=ids.length?"Toque na quadra ou período que você quer acompanhar.":"Quando o organizador sortear as duplas, o placar aparece aqui sozinho.";
+  const ids=sortedIds();const act=ids.filter(id=>!isClosed(peladas[id]));
+  $("waitTitle").textContent=act.length?"Escolha a pelada":"Nenhuma pelada aberta agora";
+  $("waitSub").textContent=act.length?"Toque na quadra ou período que você quer acompanhar.":"Quando alguém sortear as duplas, o placar aparece aqui sozinho. As peladas encerradas ficam em Peladas anteriores.";
+  $("btnArqW").hidden=!ids.some(id=>isClosed(peladas[id]));
   const list=$("waitList");list.innerHTML="";
-  (act.length?act:ids).slice(0,12).forEach(id=>{const p=peladas[id];const b=document.createElement("button");b.className="btn ghost waitbtn";b.type="button";
+  act.slice(0,12).forEach(id=>{const p=peladas[id];const b=document.createElement("button");b.className="btn ghost waitbtn";b.type="button";
     b.innerHTML='<span></span><small></small>';b.firstChild.textContent=pTitle(p);b.lastChild.textContent=(p.ended?"Encerrada · ":"🔴 Ao vivo · ")+(p.history||[]).length+" partidas · "+(p.athletes||[]).length+" atletas";
     b.onclick=()=>follow(id);list.appendChild(b)});
 }
@@ -2111,7 +2144,20 @@ function renderAtleta(){
   $("aPel").innerHTML=[...a.pos].sort((x,y)=>y.date.localeCompare(x.date)).map(p=>'<tr><td>'+esc(fmtDate(p.date))+(p.label?'<br><span class="sub">'+esc(p.label)+'</span>':'')+'</td><td>'+(p.pos===1?"👑 ":"")+p.pos+'º de '+p.of+'</td><td>'+p.w+'-'+p.l+'</td></tr>').join("");
 }
 document.querySelectorAll(".rtabs [data-go]").forEach(b=>b.onclick=()=>show(b.dataset.go));
-$("gReload").onclick=()=>renderGeral(true);$("aBack").onclick=()=>show("vGeral");
+let arqYear=String(new Date().getFullYear());
+async function renderArquivo(){
+  const yNow=new Date().getFullYear();const ys=[];for(let y=yNow;y>=2026;y--)ys.push(String(y));
+  $("arqYears").innerHTML=ys.map(y=>'<button type="button" aria-pressed="'+(y===arqYear)+'" data-y="'+y+'">'+y+'</button>').join("");
+  $("arqYears").querySelectorAll("[data-y]").forEach(b=>b.onclick=()=>{arqYear=b.dataset.y;renderArquivo()});
+  if(!gCache[arqYear]){$("arqSub").textContent="Carregando…";if(gLoading)return;gLoading=true;try{await yearPeladas(arqYear,true)}finally{gLoading=false}}
+  const list=gList(arqYear).filter(([id,p])=>isClosed(p)||id!==curId).filter(([,p])=>isClosed(p)).sort((a,b)=>(b[1].date||"").localeCompare(a[1].date||"")||(a[1].label||"").localeCompare(b[1].label||""));
+  $("arqSub").textContent=list.length?list.length+(list.length>1?" peladas encerradas":" pelada encerrada")+" em "+arqYear+". Toque para abrir, ver o histórico e auditar.":"Nenhuma pelada encerrada em "+arqYear+".";
+  const byM=new Map();list.forEach(e=>{const m=e[1].date.slice(0,7);if(!byM.has(m))byM.set(m,[]);byM.get(m).push(e)});
+  $("arqList").innerHTML=[...byM.entries()].map(([m,arr])=>'<div class="arqm"><h3>'+MES[+m.slice(5,7)-1]+" de "+m.slice(0,4)+'</h3>'+arr.map(([id,p])=>{const {top}=leaders(p);
+    return '<button class="arqi" type="button" data-id="'+esc(id)+'"><b>'+esc(p.name||pTitle(p))+'</b><span class="go">Abrir</span><span class="sub">'+esc(p.name?pTitle(p)+" · ":"")+(p.history||[]).length+' partidas'+(top.length?" · 👑 "+esc(top.map(r=>r.n).join(" e ")):"")+'</span></button>'}).join("")+'</div>').join("");
+  $("arqList").querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>{const id=b.dataset.id;const e=gList(arqYear).find(x=>x[0]===id);if(e&&!peladas[id])peladas[id]=e[1];follow(id);show("vRank")});
+}
+$("gReload").onclick=()=>renderGeral(true);$("gArq").onclick=()=>show("vArquivo");$("aBack").onclick=()=>show("vGeral");
 
 /* ---------- histórico da pelada (partida a partida) ---------- */
 let histBack="vRank";
@@ -2299,21 +2345,21 @@ function show(v){
   if(!isAdmin&&v==="vUso")v=canWrite?"vSetup":"vGame";
   if(!canWrite&&(v==="vSetup"||v==="vEdit"))v=S.phase==="setup"?"vWait":"vGame";
   if(v==="vRank"&&!curId)v="vGeral"; // sem pelada aberta, o Ranking mostra o geral do ano
-  if(!canWrite&&!curId&&v!=="vFirst"&&v!=="vGeral"&&v!=="vAtleta")v="vWait";
+  if(!canWrite&&!curId&&v!=="vFirst"&&v!=="vGeral"&&v!=="vAtleta"&&v!=="vArquivo")v="vWait";
   if(v==="vGame"&&S.phase==="setup")v=canWrite?"vSetup":"vWait";
-  view=v;if(v==="vHist"&&view!=="vHist")histBack=view;["vSetup","vGame","vEdit","vRank","vWait","vUso","vHist","vFirst","vGeral","vAtleta"].forEach(x=>$(x).hidden=x!==v);
+  view=v;if(v==="vHist"&&view!=="vHist")histBack=view;["vSetup","vGame","vEdit","vRank","vWait","vUso","vHist","vFirst","vGeral","vAtleta","vArquivo"].forEach(x=>$(x).hidden=x!==v);
   try{localStorage.setItem("vdg_view",v)}catch(e){};window.scrollTo(0,0);renderAll()}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{sel=null;show(b.dataset.v)});
 function renderAll(){
   recalcWrite();
   const live=S.phase!=="setup";
   const navBtns=[...document.querySelectorAll("nav button")];
-  navBtns.forEach(b=>{b.hidden=(!canWrite&&(b.dataset.v==="vEdit"||b.dataset.v==="vSetup"))||(!isAdmin&&b.dataset.v==="vUso");b.setAttribute("aria-current",(b.dataset.v===view||(b.dataset.v==="vRank"&&(view==="vGeral"||view==="vAtleta")))?"page":"false")});
+  navBtns.forEach(b=>{b.hidden=(!canWrite&&(b.dataset.v==="vEdit"||b.dataset.v==="vSetup"))||(!isAdmin&&b.dataset.v==="vUso");b.setAttribute("aria-current",(b.dataset.v===view||(b.dataset.v==="vRank"&&(view==="vGeral"||view==="vAtleta"||view==="vArquivo")))?"page":"false")});
   $("tabs").style.gridTemplateColumns="repeat("+navBtns.filter(b=>!b.hidden).length+",1fr)";
   $("tabs").hidden=groupMissing||(canWrite?!live:false);
   $("hdrInfo").textContent=live?pTitle(S)+" · "+S.athletes.length+" atletas · "+({rot:"",fixa:"dupla fixa · ",rei:"rei da praia · "}[gameMode()])+"sai com "+effLimit():(remote?"Pelada online":"");
   renderRole();
-  renderPicker();renderWait();renderSetup();renderGame();renderEdit();renderRank();if(view==="vUso")renderUso();if(view==="vHist")renderHist();if(view==="vGeral")renderGeral();if(view==="vAtleta")renderAtleta();
+  renderPicker();renderWait();renderSetup();renderGame();renderEdit();renderRank();if(view==="vUso")renderUso();if(view==="vHist")renderHist();if(view==="vGeral")renderGeral();if(view==="vAtleta")renderAtleta();if(view==="vArquivo")renderArquivo();
   $("btnUsoSetup").hidden=!isAdmin||!usoIds(9999).length||S.phase!=="setup";
   if(isAdmin&&view==="vUso")$("tabs").hidden=false;
   if(!canWrite&&view==="vWait"&&live&&curId)show("vGame");
