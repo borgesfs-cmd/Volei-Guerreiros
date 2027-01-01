@@ -129,6 +129,17 @@ nav button[aria-current="page"]{color:var(--gold-ink);background:var(--gold-grad
 .rolebar .btn{width:auto;flex:none}
 .footrole{display:block;margin-bottom:8px;font-size:.9rem;font-weight:700;color:var(--ink)}
 .footrole .linkbtn{font-size:.8rem;color:var(--muted)}
+.srvbar{display:flex;flex-direction:column;gap:8px;border:2px solid var(--gold-hi);background:var(--hintbg);border-radius:12px;padding:10px 12px;margin-bottom:10px}
+.srvbar.ok{flex-direction:row;align-items:center;justify-content:space-between;border-width:1px;border-color:var(--line);background:var(--surface);padding:8px 12px}
+.srvbar .q{font-weight:700;color:var(--ink)}
+.srvbar .who{font-size:1.05rem;color:var(--ink)}.srvbar .who b{font-size:1.15rem}
+.srvbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.srvbtns .btn{width:100%}
+.srvlinks{display:flex;justify-content:space-between;gap:8px}
+.side .names{flex-direction:column;justify-content:center}.side .names .nm1{display:block}
+.side .names .srv{font-weight:800;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+.side.serving{box-shadow:inset 0 0 0 4px var(--gold-hi)}
+.oldday{display:flex;flex-direction:column;gap:8px;border:2px solid var(--warnline);background:var(--warnbg);color:var(--warn);border-radius:12px;padding:12px;font-weight:600}
 .rolebar.alert{border:2px solid var(--danger);background:var(--warnbg)}
 .rolebar.ask{flex-direction:column;align-items:stretch;gap:8px;border:3px solid var(--gold-hi);background:var(--hintbg);padding:14px}
 .rolebar.ask .askT{font:400 1.35rem var(--brand);color:var(--title);text-transform:uppercase}
@@ -367,6 +378,7 @@ td{font-weight:500}
     <section>
       <h2>Dia da pelada</h2>
       <input type="date" id="pDate">
+      <span class="sub" id="dateLock" hidden>A data não muda depois do sorteio. Para jogar em outro dia, toque em “Começar outra pelada”, no fim desta tela.</span>
     </section>
     <section>
       <h2>Quadra ou período</h2>
@@ -388,6 +400,11 @@ td{font-weight:500}
     <section>
       <h2>Partida até</h2>
       <div class="seg" id="segTarget"></div>
+    </section>
+    <section>
+      <h2>Acompanhar saque</h2>
+      <div class="seg" id="segServe"></div>
+      <span class="sub">Você toca em quem começa sacando em cada dupla e o app mostra quem saca a cada ponto, com a alternância dentro da dupla.</span>
     </section>
     <section>
       <h2>Troca de quadra</h2>
@@ -438,6 +455,7 @@ td{font-weight:500}
     <section>
       <div class="board">
         <div class="meta"><span id="mNum"></span><span id="mRule"></span></div>
+        <div class="srvbar" id="srvBar" hidden></div>
         <div class="sides">
           <button class="side" id="sideL" aria-label="Ponto para a dupla da esquerda"></button>
           <button class="side" id="sideR" aria-label="Ponto para a dupla da direita"></button>
@@ -458,6 +476,7 @@ td{font-weight:500}
       <h2>Fila</h2>
       <ul class="roster" id="queue"></ul>
     </section>
+    <div class="oldday" id="oldDay" hidden><span id="oldDayTxt"></span><button class="btn small" id="oldDayGo" type="button">🏐 Começar a pelada de hoje</button></div>
     <button class="btn ghost" id="btnHistG" type="button">📜 Histórico da pelada</button>
     <button class="btn ghost" id="btnCreateG" type="button" hidden>🏐 Abrir outra pelada (você organiza)</button>
     <section id="inviteWrap" hidden>
@@ -727,10 +746,14 @@ function follow(id){
   show(S.phase==="setup"?"vSetup":(view==="vRank"?"vRank":"vGame"));
 }
 function activeIds(){return Object.keys(peladas).filter(id=>peladas[id].phase!=="setup"&&!peladas[id].ended&&peladas[id].date>=dayOffset(-1))}
+// última movimentação da pelada (início ou última partida)
+function lastAct(p){const h=p.history||[];return Math.max(p.startedAt||0,h.length?(h[h.length-1].t||0):0)}
 function autoFollow(){
   if(pendingHash||curId||preparing)return;
   if(canWrite&&S.phase==="setup"&&(parseNames().length&&$("names").dataset.touched))return;
-  const act=activeIds();
+  // não abre sozinho a pelada de ontem que ficou aberta (senão o dia novo "trava" na data antiga);
+  // exceção: pelada que virou a meia-noite, com partida nas últimas 6 horas
+  const act=activeIds().filter(id=>peladas[id].date===today()||Date.now()-lastAct(peladas[id])<6*3600e3);
   if(act.length===1)follow(act[0]);
 }
 
@@ -922,7 +945,61 @@ function draw(names){
   S.court=ids.slice(0,2);S.queue=ids.slice(2);
   resetScore();
 }
-function resetScore(){S.score=[0,0];S.undo=[];S.deuce=false;S.switchPending=false}
+function resetScore(){S.score=[0,0];S.undo=[];S.deuce=false;S.switchPending=false;S.srv=null}
+// --- saque: quem saca agora. side = lado que saca (0/1), name = atleta, last = último sacador de cada dupla (pela id), run = saques seguidos
+const serveOn=()=>!!S.cfg.serve;
+function partnerOf(id,n){const p=S.pairs[id];return p?(canon(p.a)===canon(n)?p.b:p.a):null}
+function sideOfName(n){return S.court.findIndex(id=>{const p=S.pairs[id];return p&&(canon(p.a)===canon(n)||canon(p.b)===canon(n))})}
+function setServer(n){
+  const side=sideOfName(n);if(side<0)return;const id=S.court[side];
+  const sv=S.srv&&!S.srv.skip?S.srv:{last:{}};
+  const same=sv.side===side&&sv.name&&canon(sv.name)===canon(n);
+  sv.side=side;sv.name=n;sv.last=sv.last||{};sv.last[id]=n;sv.run=same?sv.run:1;S.srv=sv;
+}
+// chamado a cada ponto: quem ganhou o ponto saca o próximo
+function servePoint(side){
+  if(!serveOn()||!S.srv||S.srv.skip)return;
+  const sv=S.srv;
+  if(sv.side===side){if(sv.name)sv.run=(sv.run||1)+1;return}
+  sv.side=side;const id=S.court[side];const lastN=sv.last&&sv.last[id];
+  // recuperou o saque: saca o parceiro de quem sacou da última vez nesta dupla
+  if(lastN){sv.name=partnerOf(id,lastN);sv.last[id]=sv.name;sv.run=1}
+  else{sv.name=null;sv.run=0} // primeira vez desta dupla: o app pergunta
+}
+function checkServe(){ // depois de mexer nas duplas: quem sacava ainda está em quadra?
+  if(S.srv&&S.srv.name){const sd=sideOfName(S.srv.name);if(sd<0)S.srv=null;else S.srv.side=sd}
+  if(S.srv&&S.srv.last)Object.keys(S.srv.last).forEach(id=>{if(!S.court.includes(id))delete S.srv.last[id]});
+}
+function renderServe(){
+  const bar=$("srvBar");
+  const live=S.phase!=="setup"&&!S.ended&&serveOn()&&S.court.length===2&&S.pairs[S.court[0]]&&S.pairs[S.court[1]];
+  if(!live||(S.srv&&S.srv.skip)){bar.hidden=true;return}
+  checkServe();
+  const sv=S.srv;bar.hidden=false;
+  const btn=(n)=>'<button class="btn ghost small" type="button" data-srv="'+esc(n)+'">🏐 '+esc(n)+'</button>';
+  let k,html;
+  if(!sv||(!sv.name&&sv.side==null)){
+    if(!canWrite){bar.hidden=true;return}
+    k="ask4|"+S.court.join();const a=S.pairs[S.court[0]],b=S.pairs[S.court[1]];
+    html='<span class="q">🏐 Quem saca primeiro?</span><div class="srvbtns">'+btn(a.a)+btn(a.b)+btn(b.a)+btn(b.b)+'</div><div class="srvlinks"><span></span><button class="linkbtn" type="button" id="srvSkip">Pular nesta partida</button></div>';
+  }else if(!sv.name){
+    if(!canWrite){bar.hidden=true;return}
+    const p=S.pairs[S.court[sv.side]];k="ask2|"+S.court[sv.side];
+    html='<span class="q">🏐 '+esc(p.a)+' e '+esc(p.b)+' ganharam o saque. Quem saca?</span><div class="srvbtns">'+btn(p.a)+btn(p.b)+'</div><div class="srvlinks"><span></span><button class="linkbtn" type="button" id="srvSkip">Pular nesta partida</button></div>';
+  }else{
+    k="ok|"+sv.name+"|"+sv.run+"|"+canWrite;
+    html='<span class="who">🏐 Saque: <b></b>'+(sv.run>1?' <span class="sub">('+sv.run+'º seguido)</span>':'')+'</span>'+(canWrite?'<button class="linkbtn" type="button" id="srvFix">trocar</button>':'');
+  }
+  if(bar.dataset.k===k)return;bar.dataset.k=k;
+  bar.className="srvbar"+(k.startsWith("ok")?" ok":"");bar.innerHTML=html;
+  if(k.startsWith("ok"))bar.querySelector("b").textContent=sv.name;
+  bar.querySelectorAll("[data-srv]").forEach(b=>b.onclick=()=>act(()=>{setServer(b.dataset.srv);save();renderGame()}));
+  if($("srvSkip"))$("srvSkip").onclick=()=>act(()=>{S.srv={skip:true};save();renderGame()});
+  if($("srvFix"))$("srvFix").onclick=()=>{bar.dataset.k="";const a=S.pairs[S.court[0]],b=S.pairs[S.court[1]];bar.className="srvbar";
+    bar.innerHTML='<span class="q">🏐 Quem está sacando agora?</span><div class="srvbtns">'+btn(a.a)+btn(a.b)+btn(b.a)+btn(b.b)+'</div><div class="srvlinks"><button class="linkbtn" type="button" id="srvCancel">Cancelar</button><button class="linkbtn" type="button" id="srvSkip">Parar de acompanhar nesta partida</button></div>';
+    bar.querySelectorAll("[data-srv]").forEach(x=>x.onclick=()=>act(()=>{setServer(x.dataset.srv);save();renderGame()}));
+    $("srvCancel").onclick=()=>{bar.dataset.k="";renderServe()};$("srvSkip").onclick=()=>act(()=>{S.srv={skip:true};save();renderGame()})};
+}
 function allNames(){const n=[];for(const id of [...S.court,...S.queue]){n.push(S.pairs[id].a,S.pairs[id].b)}if(S.solo)n.push(S.solo);return n}
 // mesmo atleta = mesmo nome sem diferença de maiúscula, acento ou espaço ("fernando" = "Fernando" = "Fernando ")
 const canon=n=>String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/\s+/g," ").toLowerCase();
@@ -946,7 +1023,8 @@ function mergedPairs(st){
 function seg(el,opts,get,set){el.innerHTML="";opts.forEach(([v,l])=>{const b=document.createElement("button");b.type="button";b.textContent=l;b.setAttribute("aria-pressed",String(get()===v));b.onclick=()=>{set(v);if(S.phase!=="setup")save();else saveLocal();renderSetup()};el.appendChild(b)})}
 function parseNames(){return $("names").value.split("\n").map(s=>niceName(s)).filter(Boolean)}
 function renderSetup(){
-  seg($("segTarget"),[[12,"12"],[15,"15"],[21,"21"]],()=>S.cfg.target,v=>S.cfg.target=v);
+  seg($("segTarget"),[[12,"12"],[15,"15"],[21,"21"]],()=>S.cfg.target,v=>{S.cfg.target=v;lsSet("vdg_target",v);setTimeout(checkTargetNow,0)});
+  seg($("segServe"),[[false,"Desligado"],[true,"Ligado"]],()=>!!S.cfg.serve,v=>{S.cfg.serve=v});
   seg($("segCourt"),[[0,"Desligada"],[5,"5"],[6,"6"],[7,"7"]],()=>S.cfg.mult,v=>S.cfg.mult=v);
   seg($("segLimit"),[[2,"2"],[3,"3"]],()=>S.cfg.limit,v=>S.cfg.limit=v);
   seg($("segMode"),[["rot","Rotativo"],["fixa","Dupla fixa"],["rei","Rei da praia"]],()=>gameMode(),v=>{S.cfg.mode=v;if(v!=="rei")regroupNormal()});
@@ -960,13 +1038,14 @@ function renderSetup(){
   const setup=S.phase==="setup";
   $("btnDraw").textContent=setup?"Sortear duplas e começar":"Voltar ao jogo";
   $("names").disabled=!setup;$("pDate").disabled=!setup;$("pLabel").disabled=!setup;
-  $("liveHint").hidden=setup;$("btnOther").hidden=setup||!canWrite;
+  $("liveHint").hidden=setup;$("btnOther").hidden=setup||!canWrite;$("dateLock").hidden=setup;
   if(!setup){$("pDate").value=S.date||"";$("pLabel").value=S.label||"";if($("names").value!==S.athletes.join("\n"))$("names").value=S.athletes.join("\n")}
 }
 $("names").addEventListener("input",()=>{$("names").dataset.touched="1";renderSetup()});
 $("pDate").addEventListener("input",()=>$("setupErr").textContent="");
 $("pLabel").addEventListener("input",()=>$("setupErr").textContent="");
 $("btnOther").onclick=()=>newPelada();
+$("oldDayGo").onclick=()=>{if(remote&&!isAdmin&&!globalEd&&pelRole!=="owner")openCreate();else newPelada()};
 $("btnDraw").onclick=()=>{
   if(S.phase!=="setup"){show("vGame");return}
   const names=parseNames();const date=$("pDate").value;const label=$("pLabel").value.trim()||"Quadra 1";const id=pid(date,label);
@@ -996,15 +1075,30 @@ const mixLose=()=>[2,3,4].includes(S.cfg.mixLose)?S.cfg.mixLose:3;
 function point(side){
   if(S.ended||!canWrite)return;
   const snap=(()=>{const c=Object.assign({},S);delete c.lastSnap;return JSON.stringify(c)})();
-  S.undo.push({score:S.score.slice(),deuce:S.deuce});
+  S.undo.push({score:S.score.slice(),deuce:S.deuce,srv:S.srv?JSON.parse(JSON.stringify(S.srv)):null});
   if(S.undo.length>40)S.undo.shift();
   S.score[side]++;
+  servePoint(side);
   const T=S.cfg.target;
   if(!S.deuce&&S.score[0]>=T-1&&S.score[1]>=T-1)S.deuce=true;
   const tot=S.score[0]+S.score[1];
   if(S.cfg.mult&&tot>0&&tot%S.cfg.mult===0){S.switchPending=true;try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){}}
   if(S.score[side]>=target()){S.lastSnap=snap;finishMatch(side)}
   save();renderGame();
+}
+// depois de mudar "partida até": refaz o empate e, se alguém já chegou lá, oferece fechar a partida
+function checkTargetNow(){
+  if(S.phase==="setup"||S.ended||!canWrite||!S.court||S.court.length<2)return;
+  const T=S.cfg.target;S.deuce=S.score[0]>=T-1&&S.score[1]>=T-1;
+  const side=S.score[0]>=target()?0:S.score[1]>=target()?1:-1;
+  save();renderAll();if(side<0)return;
+  const c=$("resCard");
+  c.innerHTML='<div class="emo" aria-hidden="true">🏁</div><div class="big" id="resTitle" style="font-size:1.4rem">A partida já acabou?</div>'+
+    '<span class="sub">Com partida até '+T+', '+esc(pName(S.court[side]))+' já tem '+S.score[side]+' pontos ('+S.score[0]+' x '+S.score[1]+').</span>'+
+    '<button class="btn" id="tgtEnd" type="button">Fechar a partida agora</button><button class="btn ghost" id="tgtGo" type="button">Continuar jogando</button>';
+  $("sheet").hidden=false;
+  $("tgtGo").onclick=()=>{$("sheet").hidden=true};
+  $("tgtEnd").onclick=()=>{$("sheet").hidden=true;const snap=(()=>{const c=Object.assign({},S);delete c.lastSnap;return JSON.stringify(c)})();S.lastSnap=snap;finishMatch(side);save();renderAll()};
 }
 function finishMatch(ws){
   const W=S.court[ws],L=S.court[1-ws],wp=S.pairs[W],lp=S.pairs[L];
@@ -1153,7 +1247,7 @@ function undoMatch(){
 }
 $("btnUndo").onclick=()=>{
   if(!S.undo.length&&S.lastSnap&&S.score[0]+S.score[1]===0){undoMatch();return}
-  const u=S.undo.pop();if(!u)return;S.score=u.score;S.deuce=u.deuce;S.switchPending=false;save();renderGame()};
+  const u=S.undo.pop();if(!u)return;S.score=u.score;S.deuce=u.deuce;if("srv" in u)S.srv=u.srv;S.switchPending=false;save();renderGame()};
 $("btnFlip").onclick=()=>act(()=>{S.flipped=!S.flipped;save();renderGame()});
 $("switchBanner").onclick=()=>{if(!canWrite)return;act(()=>{S.switchPending=false;S.flipped=!S.flipped;save();renderGame()})};
 function whyNoPoint(){
@@ -1175,7 +1269,9 @@ $("sideR").onclick=()=>{if(whyNoPoint())return;const sd=S.flipped?0:1;act(()=>po
 
 function sideHTML(i){
   const id=S.court[i];const p=S.pairs[id];if(!p)return"";const st=S.streak[id]||0;
-  return '<span class="names">'+esc(p.a)+'<br>'+esc(p.b)+'</span><span class="pts">'+S.score[i]+'</span>'+
+  const sv=serveOn()&&S.srv&&!S.srv.skip&&S.srv.side===i&&S.srv.name?S.srv.name:null;
+  const nm=n=>'<span class="nm1'+(sv&&canon(n)===canon(sv)?' srv':'')+'">'+(sv&&canon(n)===canon(sv)?'🏐 ':'')+esc(n)+'</span>';
+  return '<span class="names">'+nm(p.a)+nm(p.b)+'</span><span class="pts">'+S.score[i]+'</span>'+
     '<span class="streak">'+(st?st+(st>1?" vitórias seguidas":" vitória"):"")+'</span><span class="tap">'+(canWrite?"toque para ponto":"ao vivo")+'</span>';
 }
 function renderGame(){
@@ -1183,6 +1279,8 @@ function renderGame(){
   const [l,r]=S.flipped?[1,0]:[0,1];
   $("sideL").innerHTML=sideHTML(l);$("sideR").innerHTML=sideHTML(r);
   $("sideL").classList.toggle("lead",S.score[l]>S.score[r]);$("sideR").classList.toggle("lead",S.score[r]>S.score[l]);
+  const svs=serveOn()&&S.srv&&!S.srv.skip&&S.srv.name?S.srv.side:-1;$("sideL").classList.toggle("serving",svs===l);$("sideR").classList.toggle("serving",svs===r);
+  renderServe();
   // sem ser mesário (ou pelada encerrada) o toque explica o motivo em vez de não fazer nada
   $("sideL").disabled=$("sideR").disabled=false;const ro=!canWrite||!!S.ended;
   ["sideL","sideR"].forEach(k=>{$(k).classList.toggle("ro",ro);$(k).setAttribute("aria-disabled",ro?"true":"false")});
@@ -1193,6 +1291,8 @@ function renderGame(){
   $("mRule").textContent="até "+target()+(S.cfg.mult?" · troca a cada "+S.cfg.mult:" · sem troca");
   $("deuce").textContent=S.deuce?"Empate no fim: quem chegar a "+target()+" vence":"";
   $("switchBanner").hidden=!S.switchPending;
+  const old=S.phase!=="setup"&&S.date&&S.date<today();$("oldDay").hidden=!old;
+  if(old)$("oldDayTxt").textContent="📅 Esta pelada é de "+fmtDate(S.date)+". Hoje é "+fmtDate(today())+". Para jogar hoje, comece a pelada de hoje: esta fica guardada com o ranking dela.";
   $("switchBanner").textContent="Trocar de quadra! ("+(S.score[0]+S.score[1])+" pontos)"+(canWrite?" · toque para confirmar":"");
   let h;
   if(gameMode()==="rei"){
@@ -1527,7 +1627,10 @@ function renderWait(){
     b.onclick=()=>follow(id);list.appendChild(b)});
 }
 function newPelada(){
-  const names=(S.athletes&&S.athletes.length?S.athletes.join("\n"):$("names").value)||"";const cfg=S.cfg;
+  const names=(S.athletes&&S.athletes.length?S.athletes.join("\n"):$("names").value)||"";
+  const recent=Object.values(peladas).filter(p=>p.phase!=="setup"&&p.cfg).sort((a,b)=>lastAct(b)-lastAct(a))[0];
+  const cfg=Object.assign({},(S.athletes&&S.athletes.length)?S.cfg:(recent?recent.cfg:S.cfg));
+  if(!(S.athletes&&S.athletes.length)&&!recent&&[12,15,21].includes(lsGet("vdg_target")))cfg.target=lsGet("vdg_target");
   preparing=true;curId=null;watchPelada(null);S=fresh();S.cfg=cfg;sel=null;
   const d=today();let n=1;while(peladas[pid(d,"Quadra "+n)])n++;
   $("names").value=names;$("pDate").value=d;$("pLabel").value="Quadra "+n;$("setupErr").textContent="";
@@ -1962,7 +2065,7 @@ function renderAll(){
 
 loadLocal();
 pendingHash=hashId();
-if(S.phase==="setup"){$("pDate").value=today();$("pLabel").value="Quadra 1"}
+if(S.phase==="setup"){$("pDate").value=today();$("pLabel").value="Quadra 1";if(!S.athletes.length&&[12,15,21].includes(lsGet("vdg_target")))S.cfg.target=lsGet("vdg_target")}
 $("names").value=S.athletes.length?S.athletes.join("\n"):"";
 seenEvt=S.phase==="setup"?null:S.evt;
 let v0="vSetup";try{v0=localStorage.getItem("vdg_view")||v0}catch(e){}
