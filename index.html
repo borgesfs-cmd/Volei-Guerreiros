@@ -139,6 +139,24 @@ nav button[aria-current="page"]{color:var(--gold-ink);background:var(--gold-grad
 .side .names{flex-direction:column;justify-content:center}.side .names .nm1{display:block}
 .side .names .srv{font-weight:800;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
 .side.serving{box-shadow:inset 0 0 0 4px var(--gold-hi)}
+.rtabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.rtabs button{border:0;border-radius:9px;padding:10px 6px;font:700 .95rem var(--body);background:none;color:var(--muted);cursor:pointer}
+.rtabs button.on{background:var(--gold-grad);color:var(--gold-ink)}
+.ychips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.ychips button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 14px;font:700 .9rem var(--body);cursor:pointer}
+.ychips button[aria-pressed="true"]{background:var(--gold-grad);color:var(--gold-ink);border-color:var(--gold-lo)}
+.gkpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.kpi b{font:400 1.5rem var(--brand);color:var(--title);line-height:1.1}
+.kpi span{font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
+.kpi small{font-size:.75rem;color:var(--muted)}
+#gBody tr{cursor:pointer}#gBody td:first-child{font-weight:800;color:var(--gold)}
+#gBody tr.me td{background:var(--hintbg)}
+.chart{width:100%;height:auto;display:block}
+.chart .lg{font:600 11px var(--body);fill:var(--muted)}
+.chart .ax{font:600 10px var(--body);fill:var(--muted)}
+:root{--cw:#0E6B47;--cl:#B42318}
+html[data-ui="noite"]{--cw:#35A874;--cl:#E8663F}
 .oldday{display:flex;flex-direction:column;gap:8px;border:2px solid var(--warnline);background:var(--warnbg);color:var(--warn);border-radius:12px;padding:12px;font-weight:600}
 .rolebar.alert{border:2px solid var(--danger);background:var(--warnbg)}
 .rolebar.ask{flex-direction:column;align-items:stretch;gap:8px;border:3px solid var(--gold-hi);background:var(--hintbg);padding:14px}
@@ -485,6 +503,27 @@ td{font-weight:500}
     </section>
   </div>
 
+  <!-- RANKING GERAL DO ANO -->
+  <div id="vGeral" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="rtabs" role="tablist"><button type="button" data-go="vRank" aria-selected="false">Esta pelada</button><button type="button" class="on" aria-selected="true">🏆 Ranking geral</button></div>
+    <div class="pname"><span class="k">Ranking geral</span><span class="v" id="gTitle"></span><span class="sub" id="gSub"></span></div>
+    <div class="ychips" id="gYears"></div>
+    <div class="gkpis" id="gKpis"></div>
+    <span class="sub" id="gRule">Ordem: vitórias no ano; empate por saldo de pontos e depois por frequência. Toque num atleta para ver o painel dele.</span>
+    <div class="tbl"><table><thead><tr><th>#</th><th>Atleta</th><th>V</th><th>Saldo</th><th>Peladas</th><th>%</th></tr></thead><tbody id="gBody"></tbody></table></div>
+    <button class="btn ghost small" id="gReload" type="button">↻ Atualizar</button>
+  </div>
+
+  <!-- PAINEL DO ATLETA -->
+  <div id="vAtleta" hidden style="display:flex;flex-direction:column;gap:16px">
+    <button class="btn ghost small" id="aBack" type="button">← Ranking geral</button>
+    <div class="pname"><span class="k" id="aYear"></span><span class="v" id="aName"></span><span class="sub" id="aPos"></span></div>
+    <div class="gkpis" id="aKpis"></div>
+    <section><h2>Vitórias e derrotas por mês</h2><div id="aChart"></div><span class="sub" id="aChartTip" aria-live="polite"></span></section>
+    <section><h2>Melhores parceiros</h2><ul class="edlist" id="aPartners"></ul></section>
+    <section><h2>Peladas do ano</h2><div class="tbl"><table><thead><tr><th>Dia</th><th>Colocação</th><th>V-D</th></tr></thead><tbody id="aPel"></tbody></table></div></section>
+  </div>
+
   <!-- HISTÓRICO -->
   <div id="vHist" hidden style="display:flex;flex-direction:column;gap:14px">
     <div class="pname"><span class="k">📜 Histórico da pelada</span><span class="v" id="hzTitle"></span><span class="sub" id="hzSub"></span></div>
@@ -546,6 +585,7 @@ td{font-weight:500}
 
   <!-- RANKING -->
   <div id="vRank" hidden style="display:flex;flex-direction:column;gap:18px">
+    <div class="rtabs" role="tablist"><button type="button" class="on" aria-selected="true">Esta pelada</button><button type="button" data-go="vGeral" aria-selected="false">🏆 Ranking geral</button></div>
     <div class="pname" id="pnameBox"><span class="k">Ranking da pelada</span><span class="v" id="pnameTxt"></span><span class="sub" id="pnameSub"></span><button class="btn ghost small" id="pnameBtn" type="button" hidden></button></div>
     <button class="btn ghost" id="btnHist" type="button">📜 Histórico da pelada · partida a partida</button>
     <div class="crown"><span class="k">Rei da pelada</span><span class="v" id="king">—</span><span class="sub" id="kingSub"></span></div>
@@ -571,7 +611,7 @@ td{font-weight:500}
 
 <footer class="copy">
   <span class="footrole" id="footRole" hidden></span>
-  <span>Vôlei dos Guerreiros · versão 27/12/2026</span>
+  <span>Vôlei dos Guerreiros · versão 01/01/2027</span>
   <span>© 2026 Flávio da Silva Borges. Todos os direitos reservados.</span>
 </footer>
 
@@ -1858,6 +1898,88 @@ function fixDone(emo,msg){
   $("resCard").querySelector(".sub").textContent=msg;$("fixOk").onclick=()=>{$("sheet").hidden=true};renderAll();
 }
 
+/* ---------- ranking geral do ano e painel do atleta ---------- */
+let gYear=String(new Date().getFullYear()),gCache={},gLoading=false,gAthlete=null;
+const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+async function yearPeladas(y,force){
+  if(!force&&gCache[y])return gCache[y];
+  const map=new Map();
+  // peladas deste celular (inclusive a aberta) e, online, todas do ano no banco
+  Object.entries(peladas).forEach(([id,p])=>{if(p&&p.date&&p.date.slice(0,4)===y&&p.phase!=="setup")map.set(id,p)});
+  if(remote){try{const q=await DB.collection("peladas").where("date",">=",y+"-01-01").where("date","<=",y+"-12-31").get();
+    q.docs.forEach(d=>{if(map.has(d.id)&&d.id===curId)return;try{map.set(d.id,Object.assign(fresh(),JSON.parse(d.data().json)))}catch(e){}})}catch(e){}}
+  if(curId&&S.date&&S.date.slice(0,4)===y&&S.phase!=="setup")map.set(curId,S);
+  gCache[y]=[...map.entries()];return gCache[y];
+}
+// lista do ano com a pelada aberta sempre na versão ao vivo
+function gList(y){const l=(gCache[y]||[]).filter(([id])=>id!==curId);if(curId&&S.date&&S.date.slice(0,4)===y&&S.phase!=="setup")l.push([curId,S]);return l}
+function yearStats(list){
+  const A=new Map(),days=new Set();let matches=0;
+  const get=n=>{const c=canon(n);let a=A.get(c);if(!a){a={c,names:new Map(),pel:new Set(),days:new Set(),m:0,w:0,l:0,pf:0,pa:0,reis:0,pos:[],part:new Map(),months:MES.map(()=>({w:0,l:0}))};A.set(c,a)}a.names.set(n,(a.names.get(n)||0)+1);return a};
+  list.forEach(([id,p])=>{
+    const h=p.history||[];if(!h.length)return;days.add(p.date);matches+=h.length;const mo=(+p.date.slice(5,7)||1)-1;const here=new Map();
+    h.forEach(x=>{const wa=hNames(x,"w"),la=hNames(x,"l");const [ws,ls]=String(x.s).split(" x ").map(Number);
+      const side=(arr,won)=>arr.forEach((n,i)=>{const a=get(n);a.m++;if(won){a.w++;a.pf+=ws;a.pa+=ls;a.months[mo].w++}else{a.l++;a.pf+=ls;a.pa+=ws;a.months[mo].l++}
+        const pn=arr[1-i];if(pn){const pc=canon(pn);const e=a.part.get(pc)||{n:pn,m:0,w:0};e.m++;if(won)e.w++;a.part.set(pc,e)}
+        const t=here.get(a.c)||{a,w:0,l:0,bal:0};if(won){t.w++;t.bal+=ws-ls}else{t.l++;t.bal-=ws-ls}here.set(a.c,t)});
+      side(wa,true);side(la,false)});
+    // colocação nesta pelada (empates dividem a posição)
+    const rows=[...here.values()].sort((x,y)=>y.w-x.w||y.bal-x.bal||x.l-y.l);let pos=0;
+    rows.forEach((r,i)=>{if(i===0||r.w!==rows[i-1].w||r.bal!==rows[i-1].bal||r.l!==rows[i-1].l)pos=i+1;
+      r.a.pel.add(id);r.a.days.add(p.date);if(pos===1&&r.w>0)r.a.reis++;
+      r.a.pos.push({id,date:p.date,label:p.name||p.label||"",pos,of:rows.length,w:r.w,l:r.l})});
+  });
+  const rows=[...A.values()].map(a=>Object.assign(a,{n:[...a.names.entries()].sort((x,y)=>y[1]-x[1])[0][0],bal:a.pf-a.pa,np:a.pel.size,pct:a.m?Math.round(a.w*100/a.m):0}))
+    .sort((x,y)=>y.w-x.w||y.bal-x.bal||y.np-x.np||x.n.localeCompare(y.n));
+  let pos=0;rows.forEach((r,i)=>{if(i===0||r.w!==rows[i-1].w||r.bal!==rows[i-1].bal||r.np!==rows[i-1].np)pos=i+1;r.rank=pos});
+  return {rows,days:days.size,matches,peladas:list.filter(([,p])=>(p.history||[]).length).length};
+}
+const kpi=(v,l,sm)=>'<div class="kpi"><b>'+esc(String(v))+'</b><span>'+esc(l)+'</span>'+(sm?'<small>'+esc(sm)+'</small>':'')+'</div>';
+async function renderGeral(force){
+  $("gTitle").textContent=gYear;
+  const yNow=new Date().getFullYear();const ys=[];for(let y=2026;y<=yNow;y++)ys.push(String(y));
+  $("gYears").innerHTML=ys.map(y=>'<button type="button" aria-pressed="'+(y===gYear)+'" data-y="'+y+'">'+y+'</button>').join("");
+  $("gYears").querySelectorAll("[data-y]").forEach(b=>b.onclick=()=>{gYear=b.dataset.y;renderGeral()});
+  if(!gCache[gYear]||force){$("gSub").textContent="Carregando as peladas de "+gYear+"…";if(gLoading)return;gLoading=true;try{await yearPeladas(gYear,true)}finally{gLoading=false}}
+  const st=yearStats(gList(gYear));
+  $("gSub").textContent=st.peladas?st.peladas+(st.peladas>1?" peladas":" pelada")+" em "+st.days+(st.days>1?" dias":" dia")+" · "+st.matches+" partidas":"Ainda não há partidas em "+gYear+".";
+  $("gKpis").innerHTML=st.peladas?kpi(st.days,"dias de pelada")+kpi(st.rows.length,"atletas")+kpi(st.matches,"partidas"):"";
+  const me=canon(myName()||"");
+  $("gBody").innerHTML=st.rows.map(r=>'<tr data-a="'+esc(r.c)+'"'+(me&&r.c===me?' class="me"':'')+'><td>'+r.rank+'º</td><td>'+esc(r.n)+'</td><td>'+r.w+'</td><td>'+sg(r.bal)+'</td><td>'+r.np+'</td><td>'+r.pct+'%</td></tr>').join("")||
+    '<tr><td colspan="6" class="sub">'+(String(yNow)===gYear&&yNow>2026?'O ano começou agora: o ranking aparece depois da primeira pelada. Veja também '+(yNow-1)+'.':'Nenhuma partida neste ano.')+'</td></tr>';
+  $("gBody").querySelectorAll("tr[data-a]").forEach(tr=>tr.onclick=()=>{gAthlete=tr.dataset.a;show("vAtleta")});
+}
+function renderAtleta(){
+  const st=yearStats(gList(gYear));const a=st.rows.find(r=>r.c===gAthlete);
+  $("aYear").textContent="Painel do atleta · "+gYear;
+  if(!a){$("aName").textContent="—";$("aPos").textContent="Sem partidas neste ano.";$("aKpis").innerHTML="";$("aChart").innerHTML="";$("aPartners").innerHTML="";$("aPel").innerHTML="";return}
+  $("aName").textContent=a.n;$("aPos").textContent=a.rank+"º no ranking geral de "+gYear+" (de "+st.rows.length+" atletas)";
+  const best=a.pos.length?Math.min(...a.pos.map(p=>p.pos)):0;const avg=a.pos.length?(a.pos.reduce((x,p)=>x+p.pos,0)/a.pos.length):0;
+  $("aKpis").innerHTML=kpi(a.rank+"º","posição")+kpi(a.np,"peladas",st.days?Math.round(a.days.size*100/st.days)+"% dos dias":"")+kpi(a.m,"partidas")+
+    kpi(a.w,"vitórias")+kpi(a.l,"derrotas")+kpi(a.pct+"%","de vitórias")+
+    kpi(sg(a.bal),"saldo")+kpi(a.pf,"pontos feitos",a.m?(a.pf/a.m).toFixed(1)+" por partida":"")+kpi(a.reis,a.reis===1?"vez rei":"vezes rei","da pelada")+
+    kpi(best?best+"º":"—","melhor colocação")+kpi(avg?avg.toFixed(1).replace(".",",")+"º":"—","colocação média")+kpi(a.m?(a.w-a.l>0?"+":"")+(a.w-a.l):"0","vitórias − derrotas");
+  // gráfico: vitórias e derrotas empilhadas por mês
+  const W=340,H=170,pl=24,pb=22,pt=22,max=Math.max(1,...a.months.map(m=>m.w+m.l));const bw=(W-pl-6)/12;const y=v=>pt+(H-pt-pb)*(1-v/max);
+  let svg='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Vitórias e derrotas por mês">';
+  svg+='<rect x="'+pl+'" y="4" width="10" height="10" rx="2" fill="var(--cw)"/><text class="lg" x="'+(pl+14)+'" y="13">vitórias</text><rect x="'+(pl+70)+'" y="4" width="10" height="10" rx="2" fill="var(--cl)"/><text class="lg" x="'+(pl+84)+'" y="13">derrotas</text>';
+  svg+='<line x1="'+pl+'" x2="'+(W-4)+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="var(--line)"/><text class="ax" x="'+(pl-4)+'" y="'+(y(max)+4)+'" text-anchor="end">'+max+'</text><text class="ax" x="'+(pl-4)+'" y="'+(y(0))+'" text-anchor="end">0</text>';
+  a.months.forEach((m,i)=>{const x=pl+i*bw+bw*0.18,w=bw*0.64;
+    if(m.w)svg+='<rect x="'+x+'" y="'+y(m.w)+'" width="'+w+'" height="'+Math.max(1,y(0)-y(m.w)-(m.l?1:0))+'" rx="3" fill="var(--cw)"/>';
+    if(m.l)svg+='<rect x="'+x+'" y="'+y(m.w+m.l)+'" width="'+w+'" height="'+Math.max(1,y(m.w)-y(m.w+m.l)-1)+'" rx="3" fill="var(--cl)"/>';
+    svg+='<text class="ax" x="'+(x+w/2)+'" y="'+(H-6)+'" text-anchor="middle">'+MES[i]+'</text>';
+    svg+='<rect data-m="'+i+'" x="'+(pl+i*bw)+'" y="'+pt+'" width="'+bw+'" height="'+(H-pt)+'" fill="transparent"><title>'+MES[i]+': '+m.w+' vitórias, '+m.l+' derrotas</title></rect>'});
+  svg+='</svg>';$("aChart").innerHTML=svg;
+  const mx=a.months.reduce((b,m,i)=>m.w>a.months[b].w?i:b,0);
+  $("aChartTip").textContent=a.months[mx].w?"Melhor mês: "+MES[mx]+" ("+a.months[mx].w+" vitórias). Toque num mês para ver os números.":"";
+  $("aChart").querySelectorAll("[data-m]").forEach(r=>r.onclick=()=>{const m=a.months[+r.dataset.m];$("aChartTip").textContent=MES[+r.dataset.m]+": "+m.w+" vitórias e "+m.l+" derrotas"+(m.w+m.l?" ("+Math.round(m.w*100/(m.w+m.l))+"%)":"")});
+  const ps=[...a.part.values()].sort((x,y)=>y.w-x.w||y.m-x.m).slice(0,3);
+  $("aPartners").innerHTML=ps.map(p=>'<li><span>🤝 '+esc(p.n)+'</span><span class="sub">'+p.w+' de '+p.m+' juntos ('+Math.round(p.w*100/p.m)+'%)</span></li>').join("")||'<li class="sub">Nenhum.</li>';
+  $("aPel").innerHTML=[...a.pos].sort((x,y)=>y.date.localeCompare(x.date)).map(p=>'<tr><td>'+esc(fmtDate(p.date))+(p.label?'<br><span class="sub">'+esc(p.label)+'</span>':'')+'</td><td>'+(p.pos===1?"👑 ":"")+p.pos+'º de '+p.of+'</td><td>'+p.w+'-'+p.l+'</td></tr>').join("");
+}
+document.querySelectorAll(".rtabs [data-go]").forEach(b=>b.onclick=()=>show(b.dataset.go));
+$("gReload").onclick=()=>renderGeral(true);$("aBack").onclick=()=>show("vGeral");
+
 /* ---------- histórico da pelada (partida a partida) ---------- */
 let histBack="vRank";
 const hhmm=t=>{try{return new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}catch(e){return ""}};
@@ -2043,21 +2165,22 @@ function show(v){
   else if(v==="vFirst")v=canWrite?"vSetup":"vWait";
   if(!isAdmin&&v==="vUso")v=canWrite?"vSetup":"vGame";
   if(!canWrite&&(v==="vSetup"||v==="vEdit"))v=S.phase==="setup"?"vWait":"vGame";
-  if(!canWrite&&!curId&&v!=="vFirst")v="vWait";
+  if(v==="vRank"&&!curId)v="vGeral"; // sem pelada aberta, o Ranking mostra o geral do ano
+  if(!canWrite&&!curId&&v!=="vFirst"&&v!=="vGeral"&&v!=="vAtleta")v="vWait";
   if(v==="vGame"&&S.phase==="setup")v=canWrite?"vSetup":"vWait";
-  view=v;if(v==="vHist"&&view!=="vHist")histBack=view;["vSetup","vGame","vEdit","vRank","vWait","vUso","vHist","vFirst"].forEach(x=>$(x).hidden=x!==v);
+  view=v;if(v==="vHist"&&view!=="vHist")histBack=view;["vSetup","vGame","vEdit","vRank","vWait","vUso","vHist","vFirst","vGeral","vAtleta"].forEach(x=>$(x).hidden=x!==v);
   try{localStorage.setItem("vdg_view",v)}catch(e){};window.scrollTo(0,0);renderAll()}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{sel=null;show(b.dataset.v)});
 function renderAll(){
   recalcWrite();
   const live=S.phase!=="setup";
   const navBtns=[...document.querySelectorAll("nav button")];
-  navBtns.forEach(b=>{b.hidden=(!canWrite&&(b.dataset.v==="vEdit"||b.dataset.v==="vSetup"))||(!isAdmin&&b.dataset.v==="vUso");b.setAttribute("aria-current",b.dataset.v===view?"page":"false")});
+  navBtns.forEach(b=>{b.hidden=(!canWrite&&(b.dataset.v==="vEdit"||b.dataset.v==="vSetup"))||(!isAdmin&&b.dataset.v==="vUso");b.setAttribute("aria-current",(b.dataset.v===view||(b.dataset.v==="vRank"&&(view==="vGeral"||view==="vAtleta")))?"page":"false")});
   $("tabs").style.gridTemplateColumns="repeat("+navBtns.filter(b=>!b.hidden).length+",1fr)";
   $("tabs").hidden=groupMissing||(canWrite?!live:false);
   $("hdrInfo").textContent=live?pTitle(S)+" · "+S.athletes.length+" atletas · "+({rot:"",fixa:"dupla fixa · ",rei:"rei da praia · "}[gameMode()])+"sai com "+effLimit():(remote?"Pelada online":"");
   renderRole();
-  renderPicker();renderWait();renderSetup();renderGame();renderEdit();renderRank();if(view==="vUso")renderUso();if(view==="vHist")renderHist();
+  renderPicker();renderWait();renderSetup();renderGame();renderEdit();renderRank();if(view==="vUso")renderUso();if(view==="vHist")renderHist();if(view==="vGeral")renderGeral();if(view==="vAtleta")renderAtleta();
   $("btnUsoSetup").hidden=!isAdmin||!usoIds(9999).length||S.phase!=="setup";
   if(isAdmin&&view==="vUso")$("tabs").hidden=false;
   if(!canWrite&&view==="vWait"&&live&&curId)show("vGame");
