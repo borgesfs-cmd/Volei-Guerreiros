@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a1530">
+<meta name="theme-color" content="#BCE6F3">
 <meta name="description" content="Placar ao vivo, fila das duplas, ranking e o rei da pelada.">
 <meta property="og:title" content="🏐 Vôlei dos Guerreiros">
 <meta property="og:description" content="Placar ao vivo, fila das duplas, ranking e o rei da pelada.">
@@ -15,11 +15,11 @@
 <title>Vôlei dos Guerreiros</title>
 
 <meta name="author" content="Flávio da Silva Borges">
-<meta name="copyright" content="© 2026 Flávio da Silva Borges. Todos os direitos reservados.">
-<!-- Vôlei dos Guerreiros · © 2026 Flávio da Silva Borges. Todos os direitos reservados. -->
+<meta name="copyright" content="© 2026–2027 Flávio da Silva Borges. Todos os direitos reservados.">
+<!-- Vôlei dos Guerreiros · © 2026–2027 Flávio da Silva Borges. Todos os direitos reservados. -->
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Saira+Condensed:wght@600;800&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Figtree:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: one-column phone app in the logo's world: night-navy arena, forged-gold type and buttons, sand accents. Single dark look by choice. */
 :root{
@@ -348,6 +348,109 @@ th{font-size:.8rem;color:var(--sand)}
 td{font-weight:500}
 .copy span:first-child{color:var(--gold)}
 .uibtn{margin-left:auto;flex:none;font:600 .82rem var(--body);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:99px;padding:8px 12px;cursor:pointer;white-space:nowrap}
+
+/* =====================================================================
+   TEMPORADA 2027 · "Areia & bola"
+   Céu que vira areia no fundo, cores da bola oficial de praia (amarelo + azul royal),
+   placar em cartões-figurinha com contorno forte e sombra chapada. Rei da pelada em raio de sol.
+   ===================================================================== */
+:root{--brand:"Unbounded","Arial Black",sans-serif;--display:"Figtree",system-ui,sans-serif;--body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif}
+html:not([data-ui="noite"]){
+  --bg:#F3E2BD; --bg2:#FFFBF2; --surface:#FFFBF2; --line:#D6BC87; --ink:#0B2545; --muted:#44536F;
+  --gold:#1B46BF; --gold-hi:#FFC933; --gold-lo:#0B2545; --gold-ink:#0B2545; --gold-grad:linear-gradient(180deg,#FFD24A,#FFC21A);
+  --sand:#1B46BF; --title:#0B2545; --brandtxt:#1B46BF; --hintbg:#FFF0C4; --navbg:#FFFBF2; --court:#FFFBF2; --court-ink:#0B2545;
+  --green:#0E7A54; --greenbg:#DDF5EA; --greenink:#0B6446; --warnbg:#FFEFC7; --warn:#7A4300; --warnline:#E3B455; --danger:#C2360F;
+  --left:#1B46BF; --leftbg:#E3EAFF; --right:#D9400F; --rightbg:#FFE4D8;
+  --nextbg:#0B2545; --nextpos:#FFC933; --nextink:#FFFFFF; --solobg:#1B46BF; --soloink:#FFFFFF;
+  --sky:#BCE6F3; --sticker:#0B2545; --cw:#0E7A54; --cl:#D9400F;
+}
+html[data-ui="noite"]{
+  --bg:#061A33; --bg2:#0B2748; --surface:#0D2B52; --line:#2F5486; --ink:#F4F7FF; --muted:#C3CFE4;
+  --gold:#FFC933; --gold-hi:#FFC933; --gold-lo:#FFC933; --gold-ink:#0B2545; --gold-grad:linear-gradient(180deg,#FFD24A,#FFC21A);
+  --sand:#FFC933; --title:#FFFFFF; --brandtxt:#FFC933; --hintbg:#13345E; --navbg:#0A2342; --court:#0D2B52; --court-ink:#F4F7FF;
+  --green:#35C48F; --greenbg:#0F3A35; --greenink:#8CF0C6; --warnbg:#3A2C10; --warn:#FFD98A; --warnline:#8A6A2A; --danger:#FF8460;
+  --left:#8AA9FF; --leftbg:#142F66; --right:#FF8460; --rightbg:#4A1D15;
+  --nextbg:#FFC933; --nextpos:#0B2545; --nextink:#0B2545; --solobg:#FFC933; --soloink:#0B2545;
+  --sky:#0B2A55; --sticker:#000D1F; --cw:#35A874; --cl:#E8663F;
+}
+html,body{background:var(--bg)}
+body{font-family:var(--body);
+  background:
+    radial-gradient(rgba(120,80,20,.11) 1px,transparent 1.4px) 0 0/7px 7px,
+    linear-gradient(180deg,var(--sky) 0,var(--sky) 90px,var(--bg) 250px) no-repeat,var(--bg)}
+html[data-ui="noite"] body{background:
+    radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.4px) 0 0/7px 7px,
+    linear-gradient(180deg,#0B2A55 0,#061A33 260px) no-repeat,var(--bg)}
+/* cabeçalho: logo com aro de bola, título em Unbounded */
+header{position:relative;padding-top:18px;padding-bottom:10px}
+header img{width:58px;height:58px;border:3px solid var(--gold-hi);box-shadow:0 0 0 3px var(--sticker)}
+h1{font-family:var(--brand);font-weight:800;font-size:1.5rem;letter-spacing:-.01em;text-transform:none;background:none;-webkit-text-stroke:0;color:var(--title);-webkit-text-fill-color:var(--title)}
+h1 small{font-family:var(--body);font-weight:700;font-size:.55em;letter-spacing:.02em;text-transform:none;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.season{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--gold-grad);color:#0B2545;-webkit-text-fill-color:#0B2545;font:800 .72rem var(--body);border:1.5px solid var(--sticker)}
+h2{font-family:var(--brand);font-weight:700;font-size:1rem;letter-spacing:0;text-transform:none;color:var(--gold)}
+.sub{color:var(--muted)}
+/* botões: pílula com contorno e sombra chapada */
+.btn{font:700 .98rem var(--brand);text-transform:none;letter-spacing:0;border:2px solid var(--sticker);border-radius:999px;padding:13px 18px;background:var(--gold-grad);color:#0B2545;box-shadow:0 3px 0 var(--sticker)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--sticker)}
+.btn.ghost{background:var(--surface);color:var(--ink);border:2px solid var(--sticker);box-shadow:0 3px 0 var(--sticker)}
+html[data-ui="noite"] .btn.ghost{border-color:#5C7FB5;box-shadow:0 3px 0 #000D1F}
+.btn.small{padding:9px 14px;font-size:.86rem}
+.seg button{border-radius:999px;border:2px solid var(--line);font:700 .95rem var(--body)}
+.seg button[aria-pressed="true"]{background:var(--gold-grad);color:#0B2545;border-color:var(--sticker);box-shadow:0 2px 0 var(--sticker)}
+textarea,input[type=text],input[type=date],select{border:2px solid var(--line);border-radius:14px;background:var(--bg2)}
+/* placar: figurinhas com rede no meio */
+.board{border:2px solid var(--sticker);border-radius:24px;box-shadow:0 5px 0 var(--sticker);background:var(--surface)}
+.side{border:2.5px solid var(--left);border-radius:18px;background:var(--surface)}
+#sideR{border-color:var(--right)}
+#sideL.lead{background:var(--leftbg)}#sideR.lead{background:var(--rightbg)}
+.side .pts{font-family:var(--brand);font-weight:800;font-size:4.9rem;letter-spacing:-.04em}
+.side .names{font-family:var(--body);font-weight:800;font-size:1.05rem}
+.side .tap{font-weight:600}
+.net{background:repeating-linear-gradient(0deg,var(--ink) 0 2px,transparent 2px 7px),repeating-linear-gradient(90deg,var(--ink) 0 2px,transparent 2px 7px)!important;opacity:.35;width:10px!important;border-radius:3px}
+.meta{font-family:var(--body);font-weight:800}
+.switch{border-radius:999px;border:2px solid var(--sticker);font-family:var(--brand);font-weight:700}
+/* fila */
+.roster{border:2px solid var(--sticker);border-radius:18px;overflow:hidden;box-shadow:0 4px 0 var(--sticker);background:var(--surface)}
+.roster li:first-child:not(.solo){background:var(--nextbg)}
+/* menu de baixo: pílula flutuante */
+nav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));border:2px solid var(--sticker);border-radius:999px;box-shadow:0 4px 0 var(--sticker);padding:6px;background:var(--navbg)}
+nav button{font:700 .78rem var(--body);text-transform:none;border-radius:999px}
+nav button[aria-current="page"]{background:var(--gold-grad);color:#0B2545}
+/* rei e dupla da pelada: o momento "instagramável" */
+.crown{border:2px solid var(--sticker);border-radius:24px;box-shadow:0 5px 0 var(--sticker);padding:20px 16px;align-items:center;text-align:center;position:relative;overflow:hidden}
+.crown .k{font:800 .82rem var(--body);letter-spacing:.02em;text-transform:none}
+.crown .v{font-family:var(--brand);font-weight:800;font-size:2rem;letter-spacing:-.02em;text-transform:none}
+.crown.king{background:repeating-conic-gradient(from -90deg at 50% 115%,#FFC933 0 7deg,#FFDA66 7deg 14deg);color:#0B2545}
+.crown.king::before{content:"👑";font-size:3rem;line-height:1;display:block;margin-bottom:2px;filter:drop-shadow(0 3px 0 rgba(11,37,69,.35))}
+.crown.king .k,.crown.king .sub{color:#0B2545!important}
+.crown.king .v{color:#0B2545!important;-webkit-text-fill-color:#0B2545}
+.crown.duo{background:#1B46BF;color:#FFFFFF}
+.crown.duo::before{content:"🤝";font-size:2.4rem;line-height:1;display:block;margin-bottom:2px}
+.crown.duo .k,.crown.duo .sub{color:#DDE6FF!important}
+.crown.duo .v{color:#FFFFFF!important;-webkit-text-fill-color:#FFFFFF}
+/* abas do ranking, selos e cartões */
+.rtabs{border:2px solid var(--sticker);border-radius:999px;box-shadow:0 3px 0 var(--sticker)}
+.rtabs button{border-radius:999px;font-family:var(--body);font-weight:800}
+.rtabs button.on{background:var(--gold-grad);color:#0B2545}
+.kpi{border:2px solid var(--line);border-radius:18px}
+.kpi b{font-family:var(--brand);font-weight:800;letter-spacing:-.02em}
+.kpi span{text-transform:none;font-size:.78rem;letter-spacing:0}
+.pname .k{font:800 .85rem var(--body);letter-spacing:0;text-transform:none;color:var(--gold)}
+.pname .v{font-family:var(--brand);font-weight:800;text-transform:none;letter-spacing:-.02em}
+.tbl{border:2px solid var(--line);border-radius:18px}
+.rolebar.ask{border:2.5px solid var(--sticker);border-radius:20px;box-shadow:0 4px 0 var(--sticker);background:var(--hintbg)}
+.rolebar.ask .askT{font-family:var(--brand);font-weight:800;text-transform:none}
+.srvbar{border-radius:16px}
+/* resultado da partida */
+.card{border:2px solid var(--sticker);border-radius:26px;box-shadow:0 6px 0 var(--sticker)}
+.card .big{font-family:var(--brand);font-weight:800;text-transform:none;letter-spacing:-.02em}
+.card .score{font-family:var(--brand);font-weight:800}
+.cong{font-family:var(--body);font-weight:800;text-transform:none}
+.roast{border-radius:18px;border:2px dashed var(--right);background:var(--rightbg)}
+.roast .k{text-transform:none;font-weight:800;color:var(--right)}
+html:not([data-ui="noite"]) .roast .k{color:#A82C08}
+.alert4{border-radius:999px;border:2px solid var(--sticker);font-family:var(--brand);font-weight:800;text-transform:none}
+@media (prefers-reduced-motion:no-preference){.crown.king::before{animation:sol 6s ease-in-out infinite}@keyframes sol{50%{transform:translateY(-3px) rotate(-6deg)}}}
 </style>
 <script>try{document.documentElement.dataset.ui=localStorage.getItem("vdg_ui")||"sol"}catch(e){document.documentElement.dataset.ui="sol"}</script>
 
@@ -356,7 +459,7 @@ td{font-weight:500}
 <div class="wrap">
   <header>
     <img src="data:image/jpeg;base64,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" alt="">
-    <div class="ttl"><h1><small>Vôlei dos</small>Guerreiros</h1><span class="sub" id="hdrInfo"></span></div>
+    <div class="ttl"><h1><small>Vôlei dos <span class="season">Temporada 2027</span></small>Guerreiros</h1><span class="sub" id="hdrInfo"></span></div>
     <button class="uibtn" id="uiBtn" type="button"></button>
   </header>
   <div class="pickbar" id="pickBar" hidden>
@@ -588,8 +691,8 @@ td{font-weight:500}
     <div class="rtabs" role="tablist"><button type="button" class="on" aria-selected="true">Esta pelada</button><button type="button" data-go="vGeral" aria-selected="false">🏆 Ranking geral</button></div>
     <div class="pname" id="pnameBox"><span class="k">Ranking da pelada</span><span class="v" id="pnameTxt"></span><span class="sub" id="pnameSub"></span><button class="btn ghost small" id="pnameBtn" type="button" hidden></button></div>
     <button class="btn ghost" id="btnHist" type="button">📜 Histórico da pelada · partida a partida</button>
-    <div class="crown"><span class="k">Rei da pelada</span><span class="v" id="king">—</span><span class="sub" id="kingSub"></span></div>
-    <div class="crown"><span class="k">Dupla da pelada</span><span class="v" id="duo">—</span><span class="sub" id="duoSub"></span></div>
+    <div class="crown king"><span class="k">Rei da pelada</span><span class="v" id="king">—</span><span class="sub" id="kingSub"></span></div>
+    <div class="crown duo"><span class="k">Dupla da pelada</span><span class="v" id="duo">—</span><span class="sub" id="duoSub"></span></div>
     <div class="seal" id="auditSeal" hidden></div>
     <button class="btn" id="btnShareRank">📲 Compartilhar ranking</button>
     <section>
@@ -612,7 +715,7 @@ td{font-weight:500}
 <footer class="copy">
   <span class="footrole" id="footRole" hidden></span>
   <span>Vôlei dos Guerreiros · versão 01/01/2027</span>
-  <span>© 2026 Flávio da Silva Borges. Todos os direitos reservados.</span>
+  <span>© 2026–2027 Flávio da Silva Borges. Todos os direitos reservados.</span>
 </footer>
 
 <nav id="tabs" hidden>
@@ -635,12 +738,12 @@ td{font-weight:500}
 <script>
 const EXAMPLE=[];
 const POS=["Próxima","Reaproxima","Triproxima"];
-const CONGRATS=["🏆 Vitória de guerreiro!","🔥 Passaram o rodo!","👑 Reis da areia, curvem-se!","💪 Aula de vôlei grátis!","🐐 Cabras demais!","⚡ Nem deu tempo de piscar!","🦅 Voaram na areia hoje!","😎 Fácil, fácil.","🚀 Decolaram e não voltaram mais!","🥇 Medalha de ouro da pelada!"];
+const CONGRATS=["🏐 Bola no chão e vitória no bolso!","🌊 Vieram na onda e levaram tudo!","☀️ Brilharam mais que o sol das 10h!","🦈 Tubarões da areia, cuidado ao entrar!","🥥 Quebraram o coco na primeira!","🕶️ Óculos escuros: o futuro é dessa dupla.","🚤 Passaram de lancha por cima!","🏄 Surfaram o placar de ponta a ponta!","🔥 Areia quente e jogo mais quente ainda!","🐚 Tesouro da praia: essa dupla!","🍍 Doce como abacaxi gelado na quadra!","🌞 Temporada 2027 começou com estilo!"];
 const TEASE={
-  normal:["🤡 Chamaram vocês pra jogar ou pra decorar a quadra?","🧸 Jogaram igual pelúcia: fofinhos e inofensivos.","🐢 A bola chegou antes de vocês decidirem quem ia nela.","🥴 Esse saque foi pro grupo do WhatsApp, porque na quadra não chegou.","🪑 Na próxima tragam a cadeira de praia, combina mais com vocês.","📉 Desvalorizaram mais que ação em queda.","🦀 Andaram de lado a partida inteira.","🧂 Tá salgado? Tem água de coco ali no canto.","📵 Tira do modo avião e entra no jogo!","🙈 Nem a mãe de vocês torcia depois dessa.","🍼 Voltem quando tirarem as rodinhas.","🐔 Correram mais da bola que galinha de quintal.","🧊 Congelaram na hora H. Pareciam picolé.","🎈 A bola passou e vocês só acenaram, foi isso?","📚 Tá liberado assistir tutorial no YouTube antes da próxima."],
-  lavada:["🚿 Tomaram banho de areia e de placar.","🧹 Foram varridos da quadra, só ficou a poeira.","⚰️ Descansem em paz. O velório foi bonito.","📺 Isso não foi jogo, foi reprise de massacre.","🌪️ Passou um furacão e levou a dignidade junto.","🗑️ Esse placar vai direto pro lixo reciclável."],
-  apertado:["😬 Bateu na trave... ou na rede, né.","🫠 Morreram na praia. Literalmente.","🤏 Faltou só isso aqui ó: talento.","😭 Quase! Mas quase não ganha pelada.","🎢 Subiram, desceram e caíram do brinquedo."],
-  pneu:["🛞 PNEU! Zero ponto! Vão ter que pagar o açaí da galera!","🥚 Ovo de pata! Nenhum ponto pra contar história.","🕳️ Zero. Nada. Nem o vento marcou por vocês."]
+  normal:["🦀 Andaram de lado a partida inteira, igual caranguejo.","🏖️ Vieram pra praia, mas esqueceram de jogar.","🩴 Jogaram de chinelo? Porque pareceu.","🧴 Protetor solar não protege de vexame.","🐢 Até a tartaruga marinha chegou antes na bola.","🪣 Trouxeram baldinho e pazinha? Castelinho é ali do lado.","🎈 Cada saque foi um balão de aniversário.","🛟 Pede a boia: afogaram no placar.","🌴 Ficaram parados mais que coqueiro.","📸 Dá pra postar? Não. Dá pra esquecer? Sim.","🥤 Vão pegar um mate e pensar na vida.","🐙 Oito braços e nenhum pegou a bola."],
+  lavada:["🌊 Tsunami no placar. Alerta máximo na orla.","🧹 A areia ficou mais limpa: varreram vocês.","🚁 Chamaram o resgate: a dupla sumiu da quadra.","🌋 Erupção de pontos, e nenhum foi de vocês.","🗿 Ficaram igual estátua de areia: bonitos e parados."],
+  apertado:["😬 Morreram na praia. Literalmente.","🤏 Faltou um grãozinho de areia pra virar.","🎢 Subiram, desceram e caíram da onda.","🫠 Derreteram no fim igual picolé no sol.","🪁 Quase decolou… mas a pipa caiu."],
+  pneu:["🛞 PNEU! Zero ponto! O açaí da galera é por conta de vocês!","🥚 Ovo de gaivota! Nem um pontinho pra contar.","🕳️ Cavaram um buraco na areia e esconderam os pontos."]
 };
 function pickTease(w,l,T){if(l===0)return pick(TEASE.pneu);if(w-l<=2)return pick(TEASE.apertado);if(l<=Math.floor(T/3))return pick(TEASE.lavada);return pick(TEASE.normal)}
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -1266,7 +1369,7 @@ function showResult(r){
     $("sheet").hidden=false;$("btnNext").onclick=()=>{$("sheet").hidden=true;show("vRank")};return;
   }
   c.innerHTML=(r.big4?'<div class="alert4">'+(r.streak||4)+' vitórias seguidas!<br>Dupla desfeita e misturada</div>':"")+(r.lose3?'<div class="alert4 l3">'+(r.lose3===true?3:r.lose3)+' derrotas seguidas!<br>'+esc(r.loser)+': dupla desfeita</div>':"")+
-    '<div class="emo" aria-hidden="true">🏆</div><span class="cong">'+esc(r.congrats)+'</span>'+
+    '<div class="emo" aria-hidden="true">🏐</div><span class="cong">'+esc(r.congrats)+'</span>'+
     '<div class="big" id="resTitle">'+esc(r.winner)+'</div>'+
     '<div class="score">'+esc(r.score)+(r.streak>1?' · '+r.streak+' seguidas':'')+'</div>'+
     '<div class="roast"><span class="k">Zoação para '+esc(r.loser)+'</span><span>'+esc(r.tease)+'</span></div>'+
@@ -1497,46 +1600,49 @@ const DL={async save({filename,data}){
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);return {status:"saved"};
 }};
 const canShareFiles=(()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File([""],"a.png",{type:"image/png"})]}))}catch(e){return false}})();
-async function fontsReady(){try{await Promise.all(['400 64px "Russo One"','600 40px "Barlow"','500 30px "Barlow"'].map(f=>document.fonts.load(f)))}catch(e){}}
+async function fontsReady(){try{await Promise.all(['800 64px "Unbounded"','700 40px "Figtree"','500 30px "Figtree"'].map(f=>document.fonts.load(f)))}catch(e){}}
 function wrapLines(x,text,maxW,maxLines){const words=String(text).split(/\s+/);const lines=[];let cur="";
   words.forEach(w=>{const t=cur?cur+" "+w:w;if(x.measureText(t).width<=maxW||!cur)cur=t;else{lines.push(cur);cur=w}});if(cur)lines.push(cur);
   if(lines.length>maxLines){lines.length=maxLines;let l=lines[maxLines-1];while(l.length&&x.measureText(l+"…").width>maxW)l=l.slice(0,-1);lines[maxLines-1]=l+"…"}return lines}
 function fitFont(x,text,family,weight,max,min,maxW){let sz=max;do{x.font=weight+" "+sz+"px "+family;if(x.measureText(text).width<=maxW)break;sz-=2}while(sz>min);return sz}
-function goldFill(x,y,h){const g=x.createLinearGradient(0,y-h,0,y+h*.2);g.addColorStop(0,"#fbe39a");g.addColorStop(.5,"#e8b543");g.addColorStop(1,"#9a6614");return g}
+function goldFill(x,y,h){return "#0B2545"}
 function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
-const BR='"Russo One","Arial Black",Impact,sans-serif',BD='"Barlow",system-ui,sans-serif';
+const BR='800 "Unbounded","Arial Black",sans-serif'.replace(/^800 /,""),BD='"Figtree",system-ui,sans-serif';
+// fundo 2027 para as imagens: céu → areia com grãos, moldura de figurinha, logo no aro amarelo
+function sunburst(x,cx,cy,r,a,b){for(let i=0;i<48;i++){x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,r,i*Math.PI/24,(i+1)*Math.PI/24);x.closePath();x.fillStyle=i%2?a:b;x.fill()}}
 function cardBase(title){
   const cv=document.createElement("canvas");cv.width=1080;cv.height=1350;const x=cv.getContext("2d");
-  x.fillStyle="#0a1530";x.fillRect(0,0,1080,1350);
-  const g=x.createRadialGradient(540,0,50,540,200,900);g.addColorStop(0,"#1f3670");g.addColorStop(1,"rgba(10,21,48,0)");x.fillStyle=g;x.fillRect(0,0,1080,1350);
-  x.strokeStyle="#9a6614";x.lineWidth=4;rr(x,26,26,1028,1298,36);x.stroke();
+  const g=x.createLinearGradient(0,0,0,1350);g.addColorStop(0,"#BCE6F3");g.addColorStop(.22,"#F3E2BD");g.addColorStop(1,"#EED7A6");x.fillStyle=g;x.fillRect(0,0,1080,1350);
+  x.fillStyle="rgba(120,80,20,.10)";for(let yy=240;yy<1350;yy+=14)for(let xx=(yy/14)%2?7:0;xx<1080;xx+=14){x.fillRect(xx,yy,2,2)}
+  x.lineWidth=6;x.strokeStyle="#0B2545";rr(x,26,26,1028,1298,44);x.stroke();
   const em=document.querySelector("header img");
   x.save();x.beginPath();x.arc(140,140,62,0,Math.PI*2);x.clip();try{x.drawImage(em,78,78,124,124)}catch(e){}x.restore();
-  x.strokeStyle="#e8b543";x.lineWidth=5;x.beginPath();x.arc(140,140,62,0,Math.PI*2);x.stroke();
+  x.strokeStyle="#FFC933";x.lineWidth=8;x.beginPath();x.arc(140,140,64,0,Math.PI*2);x.stroke();x.strokeStyle="#0B2545";x.lineWidth=3;x.beginPath();x.arc(140,140,69,0,Math.PI*2);x.stroke();
   x.textBaseline="alphabetic";x.textAlign="left";
-  x.fillStyle="#f6ecd4";x.font="600 30px "+BD;x.fillText("VÔLEI DOS",228,118);
-  x.font="400 64px "+BR;x.fillStyle=goldFill(x,182,64);x.fillText("GUERREIROS",226,182);
-  x.fillStyle="#b3ab92";x.font="500 30px "+BD;x.textAlign="center";x.fillText(title,540,262);
-  x.fillStyle="#e8b543";x.fillRect(90,290,900,3);
-  x.textAlign="center";x.fillStyle="#7d7663";x.font="500 24px "+BD;
+  x.fillStyle="#0B2545";x.font="700 30px "+BD;x.fillText("Vôlei dos",228,112);
+  x.font="800 62px "+BR;x.fillText("Guerreiros",226,178);
+  x.fillStyle="#FFC933";rr(x,770,86,240,52,26);x.fill();x.lineWidth=3;x.strokeStyle="#0B2545";rr(x,770,86,240,52,26);x.stroke();x.fillStyle="#0B2545";x.font="800 24px "+BD;x.textAlign="center";x.fillText("Temporada 2027",890,121);
+  x.fillStyle="#44536F";x.font="600 30px "+BD;x.fillText(title,540,262);
+  x.textAlign="center";x.fillStyle="#44536F";x.font="600 24px "+BD;
   x.fillText("Placar ao vivo no app Vôlei dos Guerreiros",540,1262);
-  x.fillText("© 2026 Flávio da Silva Borges",540,1294);
+  x.fillText("© 2027 Flávio da Silva Borges",540,1294);
   return {cv,x};
 }
 async function drawMatch(r,st){
   await fontsReady();
   const {cv,x}=cardBase(pTitle(st)+(r.n?" · partida "+r.n:""));
   x.textAlign="center";let y=330;
-  if(r.big4){x.fillStyle="#e8b543";rr(x,140,y,800,70,18);x.fill();x.fillStyle="#1d1303";x.font="400 34px "+BR;x.fillText((r.streak||4)+" VITÓRIAS SEGUIDAS!",540,y+48);y+=90}
-  x.font="110px "+BD;x.fillStyle="#fff";x.fillText("🏆",540,y+115);y+=185;
-  x.fillStyle="#d8b07a";x.font="400 40px "+BR;wrapLines(x,String(r.congrats||"").toUpperCase(),900,2).forEach(l=>{x.fillText(l,540,y+16);y+=52});y+=24;
-  const wn=String(r.winner).toUpperCase();const sz=fitFont(x,wn,BR,400,84,46,940);x.font="400 "+sz+"px "+BR;x.fillStyle=goldFill(x,y+sz*.7,sz);x.fillText(wn,540,y+sz*.8);y+=sz+24;
-  x.fillStyle="#f6ecd4";x.font="400 150px "+BR;x.fillText(String(r.score).replace(" x "," × "),540,y+130);y+=160;
-  if(r.streak>1){x.fillStyle="#d8b07a";x.font="600 38px "+BD;x.fillText("🔥 "+r.streak+" vitórias seguidas",540,y+30);y+=56}
+  if(r.big4){x.fillStyle="#FFC933";rr(x,140,y,800,70,35);x.fill();x.lineWidth=3;x.strokeStyle="#0B2545";rr(x,140,y,800,70,35);x.stroke();x.fillStyle="#0B2545";x.font="800 32px "+BR;x.fillText((r.streak||4)+" VITÓRIAS SEGUIDAS!",540,y+48);y+=90}
+  sunburst(x,540,y+95,150,"#FFC933","#FFDA66");x.lineWidth=4;x.strokeStyle="#0B2545";x.beginPath();x.arc(540,y+95,150,0,Math.PI*2);x.stroke();
+  x.font="120px "+BD;x.fillStyle="#0B2545";x.fillText("🏐",540,y+138);y+=270;
+  x.fillStyle="#1B46BF";x.font="800 40px "+BD;wrapLines(x,String(r.congrats||""),900,2).forEach(l=>{x.fillText(l,540,y+16);y+=52});y+=24;
+  const wn=String(r.winner);const sz=fitFont(x,wn,BR,800,78,42,940);x.font="800 "+sz+"px "+BR;x.fillStyle="#0B2545";x.fillText(wn,540,y+sz*.8);y+=sz+24;
+  x.fillStyle="#0B2545";x.font="800 140px "+BR;x.fillText(String(r.score).replace(" x "," × "),540,y+120);y+=150;
+  if(r.streak>1){x.fillStyle="#D9400F";x.font="800 38px "+BD;x.fillText("🔥 "+r.streak+" vitórias seguidas",540,y+30);y+=56}
   const bx=90,bw=900,top=Math.max(y+10,980),bh=1210-top;
-  x.fillStyle="#3a2a10";rr(x,bx,top,bw,bh,26);x.fill();x.setLineDash([12,10]);x.strokeStyle="#d8b07a";x.lineWidth=3;rr(x,bx,top,bw,bh,26);x.stroke();x.setLineDash([]);
-  x.fillStyle="#d8b07a";x.font="600 26px "+BD;const lab="ZOAÇÃO PARA "+String(r.loser).toUpperCase();x.fillText(wrapLines(x,lab,bw-60,1)[0],540,top+48);
-  x.fillStyle="#f6ecd4";const lines=(()=>{for(const f of [40,36,32]){x.font="500 "+f+"px "+BD;const ls=wrapLines(x,r.tease||"",bw-70,Math.max(1,Math.floor((bh-80)/(f*1.3))));if(ls.join(" ").length>=String(r.tease||"").length-1)return {ls,f}}x.font="500 32px "+BD;return {ls:wrapLines(x,r.tease||"",bw-70,3),f:32}})();
+  x.fillStyle="#FFE4D8";rr(x,bx,top,bw,bh,30);x.fill();x.setLineDash([14,10]);x.strokeStyle="#D9400F";x.lineWidth=4;rr(x,bx,top,bw,bh,30);x.stroke();x.setLineDash([]);
+  x.fillStyle="#D9400F";x.font="800 28px "+BD;const lab="Zoação para "+String(r.loser);x.fillText(wrapLines(x,lab,bw-60,1)[0],540,top+50);
+  x.fillStyle="#0B2545";const lines=(()=>{for(const f of [40,36,32]){x.font="500 "+f+"px "+BD;const ls=wrapLines(x,r.tease||"",bw-70,Math.max(1,Math.floor((bh-80)/(f*1.3))));if(ls.join(" ").length>=String(r.tease||"").length-1)return {ls,f}}x.font="500 32px "+BD;return {ls:wrapLines(x,r.tease||"",bw-70,3),f:32}})();
   x.font="500 "+lines.f+"px "+BD;const lh=lines.f*1.3;let ty=top+48+(bh-48-lines.ls.length*lh)/2+lh*.75;lines.ls.forEach(l=>{x.fillText(l,540,ty);ty+=lh});
   return cv;
 }
@@ -1545,23 +1651,25 @@ async function drawRanking(st){
   const {rows,top,pr}=leaders(st);
   const {cv,x}=cardBase((st.name?"RANKING · ":"")+pTitle(st)+" · "+(st.history||[]).length+" partidas"+(auditInfo(st).all?" · ✅ auditado":""));
   x.textAlign="center";
-  const tt=st.name?st.name.toUpperCase():"RANKING DA PELADA";const tf=fitFont(x,tt,BR,400,54,30,900);x.font="400 "+tf+"px "+BR;x.fillStyle=goldFill(x,380,tf);x.fillText(tt,540,382);
-  let y=420;x.fillStyle="#132448";rr(x,90,y,900,190,26);x.fill();x.strokeStyle="#9a6614";x.lineWidth=3;rr(x,90,y,900,190,26);x.stroke();
-  x.fillStyle="#d8b07a";x.font="600 28px "+BD;x.fillText("👑  REI DA PELADA",540,y+50);
-  const kn=top.length?top.map(r=>r.n).join(" e ").toUpperCase():"—";const ks=fitFont(x,kn,BR,400,64,36,840);x.font="400 "+ks+"px "+BR;x.fillStyle=goldFill(x,y+118,ks);x.fillText(kn,540,y+122);
-  x.fillStyle="#b3ab92";x.font="500 28px "+BD;x.fillText(top.length?top[0].w+" vitórias · saldo "+sg(top[0].bal):"",540,y+168);
-  y+=225;x.fillStyle="#d8b07a";x.font="600 28px "+BD;x.fillText("🤝  DUPLA DA PELADA",540,y);
-  x.fillStyle="#f6ecd4";const dn=pr.length?pr[0][0]+" · "+pr[0][1].w+" vitórias":"—";fitFont(x,dn,BD,600,40,26,880);x.fillText(dn,540,y+50);
-  y+=100;const cols=[120,250,760,850,960];
-  x.fillStyle="#d8b07a";x.font="600 24px "+BD;x.textAlign="left";x.fillText("ATLETA",cols[1],y);x.textAlign="right";x.fillText("V",cols[2],y);x.fillText("D",cols[3],y);x.fillText("SALDO",cols[4],y);
-  y+=16;x.fillStyle="#2c3c66";x.fillRect(90,y,900,2);
+  const tt=st.name||"Ranking da pelada";const tf=fitFont(x,tt,BR,800,48,28,900);x.font="800 "+tf+"px "+BR;x.fillStyle="#1B46BF";x.fillText(tt,540,360);
+  let y=390;x.save();rr(x,90,y,900,300,34);x.clip();sunburst(x,540,y+420,700,"#FFC933","#FFDA66");x.restore();x.lineWidth=5;x.strokeStyle="#0B2545";rr(x,90,y,900,300,34);x.stroke();
+  x.fillStyle="#0B2545";x.font="86px "+BD;x.fillText("👑",540,y+100);x.font="800 30px "+BD;x.fillText("Rei da pelada",540,y+148);
+  const kn=top.length?top.map(r=>r.n).join(" e "):"—";const ks=fitFont(x,kn,BR,800,62,32,840);x.font="800 "+ks+"px "+BR;x.fillText(kn,540,y+222);
+  x.font="700 30px "+BD;x.fillText(top.length?top[0].w+" vitórias · saldo "+sg(top[0].bal):"",540,y+270);
+  y+=325;x.fillStyle="#1B46BF";rr(x,90,y,900,120,30);x.fill();x.lineWidth=5;x.strokeStyle="#0B2545";rr(x,90,y,900,120,30);x.stroke();
+  x.fillStyle="#DDE6FF";x.font="800 26px "+BD;x.fillText("🤝 Dupla da pelada",540,y+42);
+  x.fillStyle="#FFFFFF";const dn=pr.length?pr[0][0]+" · "+pr[0][1].w+" vitórias":"—";fitFont(x,dn,BD,800,40,24,860);x.fillText(dn,540,y+94);
+  y+=118;
+  y+=56;const cols=[120,250,760,850,960];
+  x.fillStyle="#1B46BF";x.font="800 24px "+BD;x.textAlign="left";x.fillText("ATLETA",cols[1],y);x.textAlign="right";x.fillText("V",cols[2],y);x.fillText("D",cols[3],y);x.fillText("SALDO",cols[4],y);
+  y+=16;x.fillStyle="#0B2545";x.fillRect(90,y,900,3);y+=14;
   const room=1205-y;const rh=Math.max(40,Math.min(54,Math.floor(room/Math.max(1,rows.length))));let max=Math.min(rows.length,Math.floor(room/rh));if(rows.length>max)max=Math.max(1,Math.floor((room-44)/rh));const fs=Math.round(Math.min(34,rh*.64));
   for(let i=0;i<max;i++){const r=rows[i];const cy=y+rh*(i+1)-16;
-    if(i<3){x.fillStyle="rgba(232,181,67,"+(0.14-i*0.04)+")";x.fillRect(90,cy-rh*.72,900,rh-4)}
-    x.textAlign="center";x.font=(i<3?(fs+4)+"px ":"600 "+(fs-4)+"px ")+BD;x.fillStyle=i<3?"#fff":"#b3ab92";x.fillText(i<3?["🥇","🥈","🥉"][i]:String(i+1),cols[0],cy);
-    x.textAlign="left";x.fillStyle="#f6ecd4";x.font=(i<3?"600 ":"500 ")+fs+"px "+BD;x.fillText(wrapLines(x,r.n,470,1)[0],cols[1],cy);
-    x.textAlign="right";x.font="600 "+(fs-2)+"px "+BD;x.fillStyle=i===0?"#e8b543":"#f6ecd4";x.fillText(String(r.w),cols[2],cy);x.fillStyle="#b3ab92";x.fillText(String(r.l),cols[3],cy);x.fillStyle=r.bal>0?"#7fe0b4":r.bal<0?"#ff9a7a":"#b3ab92";x.fillText(sg(r.bal),cols[4],cy)}
-  if(rows.length>max){x.textAlign="center";x.fillStyle="#b3ab92";x.font="500 26px "+BD;x.fillText("+ "+(rows.length-max)+" atletas no app",540,y+rh*max+40)}
+    if(i<3){x.fillStyle=["rgba(255,201,51,.55)","rgba(255,201,51,.32)","rgba(255,201,51,.18)"][i];rr(x,90,cy-rh*.72,900,rh-6,(rh-6)/2);x.fill()}
+    x.textAlign="center";x.font=(i<3?(fs+4)+"px ":"700 "+(fs-4)+"px ")+BD;x.fillStyle="#44536F";x.fillText(i<3?["🥇","🥈","🥉"][i]:String(i+1),cols[0],cy);
+    x.textAlign="left";x.fillStyle="#0B2545";x.font=(i<3?"800 ":"600 ")+fs+"px "+BD;x.fillText(wrapLines(x,r.n,470,1)[0],cols[1],cy);
+    x.textAlign="right";x.font="800 "+(fs-2)+"px "+BD;x.fillStyle="#0B2545";x.fillText(String(r.w),cols[2],cy);x.fillStyle="#44536F";x.fillText(String(r.l),cols[3],cy);x.fillStyle=r.bal>0?"#0E7A54":r.bal<0?"#C2360F":"#44536F";x.fillText(sg(r.bal),cols[4],cy)}
+  if(rows.length>max){x.textAlign="center";x.fillStyle="#44536F";x.font="500 26px "+BD;x.fillText("+ "+(rows.length-max)+" atletas no app",540,y+rh*max+40)}
   return cv;
 }
 function waText(kind,data,st){
