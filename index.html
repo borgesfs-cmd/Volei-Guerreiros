@@ -569,6 +569,8 @@ html:not([data-ui="noite"]) .roast .k{color:#A82C08}
       <button class="btn ghost small" id="btnLeave">Sair do modo mesário neste celular</button>
     </section>
     <button class="btn ghost" id="btnOther" hidden>Começar outra pelada (outra quadra ou período)</button>
+    <button class="btn ghost" id="btnEndS" type="button" hidden>🏁 Encerrar esta pelada</button>
+    <button class="btn ghost" id="btnReopen" type="button" hidden>↩️ Reabrir esta pelada</button>
   </div>
 
   <!-- GAME -->
@@ -885,7 +887,7 @@ function follow(id){
   if(!peladas[id])return;
   preparing=false;creating=false;curId=id;S=Object.assign(fresh(),peladas[id]);seenEvt=S.evt;sel=null;pendingActs=[];
   serverRev=(lsGet("vdg_srv")||{})[id]||S.rev||0;
-  $("sheet").hidden=true;saveLocal();watchingId=null;watchPelada(id);
+  $("sheet").hidden=true;saveLocal();watchingId=null;watchPelada(id);setTimeout(checkLong,900);
   show(S.phase==="setup"?"vSetup":(view==="vRank"?"vRank":"vGame"));
 }
 function activeIds(){return Object.keys(peladas).filter(id=>peladas[id].phase!=="setup"&&!peladas[id].ended&&peladas[id].date>=dayOffset(-1))}
@@ -1182,6 +1184,8 @@ function renderSetup(){
   $("btnDraw").textContent=setup?"Sortear duplas e começar":"Voltar ao jogo";
   $("names").disabled=!setup;$("pDate").disabled=!setup;$("pLabel").disabled=!setup;
   $("liveHint").hidden=setup;$("btnOther").hidden=setup||!canWrite;$("dateLock").hidden=setup;
+  $("btnEndS").hidden=setup||!canWrite||!!S.ended;
+  $("btnReopen").hidden=setup||!S.ended||!(isAdmin||globalEd||(typeof pelRole!=="undefined"&&pelRole==="owner"));
   if(!setup){$("pDate").value=S.date||"";$("pLabel").value=S.label||"";if($("names").value!==S.athletes.join("\n"))$("names").value=S.athletes.join("\n")}
 }
 $("names").addEventListener("input",()=>{$("names").dataset.touched="1";renderSetup()});
@@ -1784,12 +1788,33 @@ function newPelada(){
   $("names").value=names;$("pDate").value=d;$("pLabel").value="Quadra "+n;$("setupErr").textContent="";
   saveLocal();show("vSetup");
 }
-$("btnEnd").onclick=()=>{
+function endPelada(){
   const {top,pr}=leaders(S);
   S.ended=true;S.lastSnap=null;S.evt=(S.evt||0)+1;seenEvt=S.evt;
   S.lastResult={end:true,title:pTitle(S),king:top.length?top.map(r=>r.n).join(" e "):"—",duo:pr.length?pr[0][0]:"—"};
   save();renderAll();showResult(S.lastResult);
-};
+}
+$("btnEnd").onclick=()=>act(endPelada);
+// Ajustes: encerrar (com confirmação) e reabrir (administrador ou quem organiza)
+$("btnEndS").onclick=()=>{const b=$("btnEndS");if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Toque de novo para encerrar a pelada";setTimeout(()=>{b.dataset.arm="";b.textContent="🏁 Encerrar esta pelada"},5000);return}b.dataset.arm="";b.textContent="🏁 Encerrar esta pelada";act(endPelada)};
+$("btnReopen").onclick=()=>act(()=>{S.ended=false;S.lastResult=null;S.evt=(S.evt||0)+1;seenEvt=S.evt;save();renderAll();toast("Pelada reaberta.")});
+// pelada aberta há mais de 12 horas: pergunta se quer encerrar (não encerra sozinha)
+const LONG_H=12;let longAsked={};
+function startOf(p){return p.startedAt||((p.history||[])[0]||{}).t||0}
+function checkLong(){
+  if(!curId||!S||S.ended||S.phase==="setup"||!canWrite||!$("sheet").hidden||longAsked[curId])return;
+  const t0=startOf(S);if(!t0||Date.now()-t0<LONG_H*3600e3)return;
+  const sz=lsGet("vdg_snooze")||{};if((sz[curId]||0)>Date.now())return;
+  longAsked[curId]=true;const id=curId;
+  const c=$("resCard");
+  c.innerHTML='<div class="emo" aria-hidden="true">⏰</div><div class="big" id="resTitle" style="font-size:1.4rem">Encerrar esta pelada?</div>'+
+    '<span class="sub"></span><button class="btn" id="lgEnd" type="button">🏁 Encerrar pelada</button><button class="btn ghost" id="lgGo" type="button">Continuar jogando</button>';
+  c.querySelector(".sub").textContent=pTitle(S)+" está aberta há mais de "+LONG_H+" horas (começou em "+fmtDate(S.date)+" às "+hhmm(t0)+"). Se o jogo já acabou, encerre para fechar o ranking do dia.";
+  $("sheet").hidden=false;
+  $("lgGo").onclick=()=>{const z=lsGet("vdg_snooze")||{};z[id]=Date.now()+LONG_H*3600e3;lsSet("vdg_snooze",z);$("sheet").hidden=true};
+  $("lgEnd").onclick=()=>{$("sheet").hidden=true;if(curId===id)act(endPelada)};
+}
+setInterval(checkLong,5*60e3);document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(checkLong,800)});
 $("btnNew").onclick=()=>newPelada();
 const APP_URL=location.origin+location.pathname;
 const inviteLink=id=>APP_URL+"#"+id;
@@ -2303,6 +2328,7 @@ let v0="vSetup";try{v0=localStorage.getItem("vdg_view")||v0}catch(e){}
 show(S.phase==="setup"?"vSetup":v0);
 tryHash();
 connect();
+setTimeout(checkLong,2500);
 // procura versão nova ao abrir e recarrega sozinho quando ela chega (só se já havia uma versão antiga controlando a página)
 if("serviceWorker" in navigator)window.addEventListener("load",()=>{
   const had=!!navigator.serviceWorker.controller;let done=false;
